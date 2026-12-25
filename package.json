@@ -6,7 +6,14 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:db": "vitest run --project db",
+    "test:integration": "vitest run --project integration",
+    "test:e2e": "playwright test",
+    "db:reset:local": "bash scripts/db-reset-local.sh"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
