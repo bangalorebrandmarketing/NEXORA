@@ -4,6 +4,8 @@ import { requireStaffPage } from "@/server/auth/session";
 import { getQuotation, listServices } from "@/server/sales/sales";
 import { PRICING_LABELS } from "@/server/sales/schemas";
 import { AppError } from "@/lib/result";
+import { unwrap } from "@/server/context";
+import { ConvertButton } from "@/components/clients/client-forms";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { fmtDate, fmtDateTime, fmtMoney } from "@/lib/format";
 import { AcceptForm, DecisionForm, ItemCostForm, NewVersionButton, QuoteItemForm, QuoteSettingsForm, SmallAction } from "@/components/sales/sales-forms";
@@ -28,6 +30,9 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
   const net = Number(q.subtotal) - Number(q.discount_total);
   const contribution = net - totalCost;
   const lead = q.opportunity?.lead;
+  const clientId = q.status === "accepted"
+    ? ((unwrap(await ctx.supabase.from("clients").select("id").eq("source_quotation_id", q.id).limit(1)) as { id: string }[])[0]?.id ?? null)
+    : null;
 
   return (
     <>
@@ -117,6 +122,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
                 <SmallAction label="Client declined" variant="danger" confirm="Mark this quotation as declined?" action={declineQuotationAction.bind(null, { id: q.id })} />
               </>
             )}
+            {q.status === "accepted" && write && (clientId ? <Link className="text-sm underline" href={`/clients/${clientId}`}>Open client</Link> : <ConvertButton quotationId={q.id} />)}
             {write && !["draft", "submitted", "accepted", "superseded"].includes(q.status) && <NewVersionButton id={q.id} />}
           </Card>
         </div>

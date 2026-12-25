@@ -6,8 +6,8 @@ import { BRD_SECTIONS, PRICING_LABELS, PRICING_MODELS, STAGES, type BrdContent }
 import { Alert, Button, Field, Input, Select, Textarea } from "@/components/ui";
 import type { ActionResult } from "@/lib/result";
 
-type Err = { message: string; fields: Record<string, string[]> } | null;
-function useAction() {
+export type Err = { message: string; fields: Record<string, string[]> } | null;
+export function useAction() {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<Err>(null);
@@ -23,7 +23,7 @@ function useAction() {
     });
   return { pending, error, done, run, router };
 }
-const formObj = (e: FormEvent<HTMLFormElement>) => {
+export const formObj = (e: FormEvent<HTMLFormElement>) => {
   e.preventDefault();
   const fd = new FormData(e.currentTarget);
   const o: Record<string, unknown> = {};
@@ -31,10 +31,10 @@ const formObj = (e: FormEvent<HTMLFormElement>) => {
   e.currentTarget.querySelectorAll<HTMLInputElement>("input[type=checkbox]").forEach((c) => { o[c.name] = c.checked; });
   return o;
 };
-const Msg = ({ error, done }: { error: Err; done?: string | null }) => (
+export const Msg = ({ error, done }: { error: Err; done?: string | null }) => (
   <>{error && <Alert tone="error">{error.message}</Alert>}{done && <Alert tone="success">{done}</Alert>}</>
 );
-const f = (error: Err, k: string) => error?.fields[k];
+export const f = (error: Err, k: string) => error?.fields[k];
 
 export function NewOpportunityForm({ leadId, defaultTitle }: { leadId: string; defaultTitle: string }) {
   const { pending, error, run, router } = useAction();

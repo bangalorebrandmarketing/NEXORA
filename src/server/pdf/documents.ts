@@ -84,3 +84,24 @@ export async function renderBrdPdf(org: OrgProfile, b: { title: string; client: 
   if (b.content.signoff) { doc.heading(n++, "Sign-off"); doc.paragraph(b.content.signoff); }
   return doc.finish();
 }
+
+/** Agreement on the letterhead. The body is BBM's template text, already filled; printed as written. */
+export async function renderAgreementPdf(org: OrgProfile, a: { title: string; number: string | null; status: string; body: string; client: string; sha256: string | null }) {
+  const final = ["approved", "sent_for_signature", "signed"].includes(a.status);
+  const doc = await LetterheadDoc.create(org, `${org.brand_name} × ${a.client} · ${a.number ?? "Draft"}`, {
+    title: `${a.title} – ${a.client}`, watermark: final ? undefined : a.status === "void" ? "VOID" : "DRAFT",
+  });
+  doc.title(a.title, a.number ?? "Draft for review");
+  let n = 1;
+  for (const block of a.body.replace(/\r/g, "").split(/\n{2,}/)) {
+    const t = block.trim();
+    if (!t) continue;
+    if (t.startsWith("## ")) {
+      const [head, ...rest] = t.split("\n");
+      doc.heading(n++, head.slice(3).trim());
+      if (rest.length) doc.paragraph(rest.join("\n"));
+    } else doc.paragraph(t);
+  }
+  if (a.sha256) doc.paragraph(`Approved text fingerprint (SHA-256): ${a.sha256}`, { size: 7.5, color: MUTED });
+  return doc.finish();
+}

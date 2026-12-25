@@ -14,7 +14,7 @@ Last updated: 25 Dec 2026.
 | 2 | CRM: leads, calls, follow-ups, human qualification, import, duplicates, merge | Done | Unit, DB, integration, e2e |
 | 3 | Integrations: Meta, WhatsApp, website forms, Google | Done in test mode; awaiting credentials (Google Ads sync not built, see below) | Unit, DB, integration, e2e |
 | 4 | Sales: opportunities, discovery, research, BRD, services catalogue, quotations, letterhead PDFs | Done (PDFs generated on request; stored copies wait for hosted Storage) | Unit, DB, e2e |
-| 5 | Onboarding and eSign | Not started | |
+| 5 | Clients, onboarding, agreements and signatures | Done with manual signing (eSign provider not chosen yet; file uploads wait for hosted Storage) | Unit, DB, e2e |
 | 6 | Engagements: one-time projects and retainers (monthly cycles) | Not started | |
 | 7 | Delivery and manpower: tasks, timesheets, internal cost | Not started | |
 | 8 | Finance and communications: invoices, payments, approved email | Not started | |
@@ -28,9 +28,9 @@ Last updated: 25 Dec 2026.
 | Unit (`npm run test:unit`) | Pass |
 | Database / RLS (`npm run test:db`) | Pass |
 | Integration through PostgREST (`npm run test:integration`) | Pass |
-| Vitest total | 9 files, 73 tests passed |
+| Vitest total | 11 files, 78 tests passed |
 | End-to-end, Chromium (`npm run test:e2e`) | 11 of 11 passed (desktop + mobile viewport) |
-| `npm run build` | Pass (33 routes) |
+| `npm run build` | Pass (38 routes) |
 | `npm run lint`, `npm run typecheck` | Clean |
 
 ## Completed
@@ -73,9 +73,18 @@ Last updated: 25 Dec 2026.
 - After approval: mark sent (the user shares the PDF; NEXORA sends nothing), record client acceptance with evidence. Acceptance freezes a snapshot and supersedes other open versions; accepted quotes cannot be edited or re-versioned (change request in a later phase).
 - Quotation and BRD PDFs on the BBM letterhead (Barlow fonts, mark, gradient rule, page X of Y, DRAFT watermark until approved). Accepted quotes print from the frozen snapshot. Letterhead details come from Settings → Organisation details; no address is printed until one is entered.
 
+**Phase 5 – Clients, onboarding and agreements**
+- "Convert to client" on an accepted quotation creates the client (once per quotation), copies the lead contact, sets the BD as account manager, marks the lead converted and the opportunity won. Audited.
+- Client profile: legal name, entity type, GST registration and GSTIN, PAN (format-checked), PO requirement, billing address, links; contacts with signatory and billing flags.
+- Onboarding checklist generated from entity type, GST and PO flags and the services in the accepted quotation, so clients are not asked for every document. Clients answer in the portal; staff verify, reject with a note or mark not needed. Passwords and OTPs are refused in answers (DB constraint and form check). Completion needs every required item verified.
+- Agreement templates (MOU, agreement, SOW, NDA) hold BBM's own wording; active versions are locked. Placeholders are filled only from stored records; anything missing stays visible as `{{placeholder}}` and blocks approval.
+- Agreements: generated from the accepted quotation snapshot, edited only as drafts, approved by `agreements.approve` with a SHA-256 fingerprint of the approved text and a `BBM-A-YYYY-NNNN` number; then locked. PDF on the letterhead.
+- Signatures (manual provider): request a signer, then an admin records signed / declined / cancelled with evidence. The request is tied to the approved text fingerprint; a signed agreement cannot change.
+
 ## Pending
 
-- Phases 5–10 as listed above.
+- Phases 6–10 as listed above.
+- eSign provider adapter (choice pending with BBM) and storing signed copies and checklist files in private Storage once the hosted project exists.
 - Store generated PDFs in the private `commercial-documents` bucket once a hosted Supabase project exists (no local Storage API); agreements/MOU/SOW from BBM templates in Phase 5.
 - WhatsApp replies (with the Phase 8 approval gate) and media download into private Storage.
 - `supabase/seed.sql` with synthetic demo data.

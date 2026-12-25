@@ -17,8 +17,8 @@ async function session(browser: Browser, email: string) {
   return page;
 }
 
-test("sales: service catalogue, discovery, research, BRD approval, quotation approval, PDF and acceptance", async ({ browser }) => {
-  test.setTimeout(180_000);
+test("sales to signed agreement: catalogue, discovery, research, BRD, quotation, PDF, client, onboarding, MOU, signature", async ({ browser }) => {
+  test.setTimeout(240_000);
   const owner = await session(browser, "owner@bbm.test");
   const bd = await session(browser, "bd@bbm.test");
 
@@ -152,6 +152,67 @@ test("sales: service catalogue, discovery, research, BRD approval, quotation app
   await expect(bd.getByText(/Accepted and frozen/)).toBeVisible();
   await expect(bd.getByRole("button", { name: "Create new version" })).toHaveCount(0);
   await bd.screenshot({ path: "test-results/quote-accepted.png", fullPage: true });
+
+  // Owner adds BBM's MOU wording as a template and activates it.
+  await owner.goto("/settings/templates");
+  await owner.getByLabel("Template name").fill(`Standard MOU ${stamp}`);
+  await owner.getByLabel("Template text").fill("## Parties\nThis MOU is between {{org.legal_name}} and {{client.legal_name}}, signed for the client by {{signatory.name}}.\n\n## Fees\n{{quotation.items}}\nTotal: {{quotation.total}}");
+  await owner.getByRole("button", { name: "Save template draft" }).click();
+  await expect(owner.getByText(`MOU: Standard MOU ${stamp}`)).toBeVisible();
+  owner.once("dialog", (d) => d.accept());
+  await owner.locator("div").filter({ hasText: `MOU: Standard MOU ${stamp}` }).getByRole("button", { name: "Activate" }).last().click();
+  await expect(owner.locator("div").filter({ hasText: `MOU: Standard MOU ${stamp}` }).getByText("active", { exact: true }).last()).toBeVisible();
+
+  // BD converts the accepted quotation into a client and starts onboarding.
+  await bd.getByRole("button", { name: "Convert to client" }).click();
+  await bd.waitForURL(/\/clients\/[0-9a-f-]{36}$/);
+  await bd.getByRole("button", { name: "Generate onboarding checklist" }).click();
+  await expect(bd.getByText(/set the client's entity type/i)).toBeVisible();
+  await bd.getByLabel("Legal name").fill(`Kavya Jewels Private Limited ${stamp}`);
+  await bd.getByLabel("Entity type").selectOption("private_limited");
+  await bd.getByLabel("GST registered?").selectOption("no");
+  await bd.getByRole("button", { name: "Save client details" }).click();
+  await expect(bd.getByText("Client details saved.")).toBeVisible();
+  await bd.getByRole("button", { name: "Generate onboarding checklist" }).click();
+  await expect(bd.getByText("PAN of the business")).toBeVisible();
+  await expect(bd.getByText("GSTIN and GST certificate")).toHaveCount(0);
+  await bd.getByLabel("Answer: Billing address").fill("password: secret123");
+  await bd.getByLabel("Answer: Billing address").locator("..").getByRole("button", { name: "Submit" }).click();
+  await expect(bd.getByText(/Never share passwords/)).toBeVisible();
+  await bd.getByLabel("Answer: Billing address").fill("Shop 4, Jayanagar, Bengaluru");
+  await bd.getByLabel("Answer: Billing address").locator("..").getByRole("button", { name: "Submit" }).click();
+  await expect(bd.getByText("Shop 4, Jayanagar, Bengaluru").first()).toBeVisible();
+
+  // Agreement from the template: the missing signatory blocks approval until added.
+  await bd.getByRole("button", { name: "Generate draft" }).click();
+  await bd.waitForURL(/\/agreements\/[0-9a-f-]{36}$/);
+  const agreementUrl = bd.url();
+  await expect(bd.getByText(/Fill these before approval: \{\{signatory.name\}\}/)).toBeVisible();
+  await expect(bd.getByLabel("Agreement text")).toHaveValue(/Kavya Jewels Private Limited/);
+  await owner.goto(agreementUrl);
+  await owner.getByRole("button", { name: "Approve agreement" }).click();
+  await expect(owner.getByText(/Fill these before approval: signatory.name/)).toBeVisible();
+  const text = await bd.getByLabel("Agreement text").inputValue();
+  await bd.getByLabel("Agreement text").fill(text.replace("{{signatory.name}}", "Kavya Rao, Director"));
+  await bd.getByRole("button", { name: "Save text" }).click();
+  await expect(bd.getByText("Saved.")).toBeVisible();
+  await owner.reload();
+  await owner.getByRole("button", { name: "Approve agreement" }).click();
+  await expect(owner.getByRole("heading", { name: /BBM-A-\d{4}-\d{4}/ })).toBeVisible();
+  const apdf = await owner.request.get(agreementUrl.replace("/agreements/", "/api/agreements/") + "/pdf");
+  expect(apdf.headers()["content-type"]).toBe("application/pdf");
+
+  // Manual signature: BD requests, owner records the signed copy.
+  await bd.reload();
+  await bd.getByLabel("Signer name").fill("Kavya Rao");
+  await bd.getByRole("button", { name: "Request signature" }).click();
+  await expect(bd.getByText("An admin records the signed copy.")).toBeVisible();
+  await owner.reload();
+  await owner.getByLabel("Signature evidence").fill("Signed PDF received by email from Kavya Rao");
+  owner.once("dialog", (d) => d.accept());
+  await owner.getByRole("button", { name: "Record as signed" }).click();
+  await expect(owner.getByText("signed", { exact: true }).first()).toBeVisible();
+  await owner.screenshot({ path: "test-results/agreement-signed.png", fullPage: true });
 
   await owner.context().close();
   await bd.context().close();
