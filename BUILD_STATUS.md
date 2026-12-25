@@ -12,7 +12,7 @@ Last updated: 25 Dec 2026.
 | 0 | Setup: Next.js 16, Supabase, Tailwind 4, Zod, test harness | Done | Build, lint, typecheck |
 | 1 | Foundation: auth, roles, permissions, RLS, audit, users, settings | Done | DB, integration, e2e |
 | 2 | CRM: leads, calls, follow-ups, human qualification, import, duplicates, merge | Done | Unit, DB, integration, e2e |
-| 3 | Integrations: Meta, WhatsApp, website forms, Google | Not started | |
+| 3 | Integrations: Meta, WhatsApp, website forms, Google | Done in test mode; awaiting credentials (Google Ads sync not built, see below) | Unit, DB, integration, e2e |
 | 4 | Sales: opportunities, BRD, quotes, document generation | Not started (opportunity table exists) | |
 | 5 | Onboarding and eSign | Not started | |
 | 6 | Engagements: one-time projects and retainers (monthly cycles) | Not started | |
@@ -28,9 +28,9 @@ Last updated: 25 Dec 2026.
 | Unit (`npm run test:unit`) | Pass |
 | Database / RLS (`npm run test:db`) | Pass |
 | Integration through PostgREST (`npm run test:integration`) | Pass |
-| Vitest total | 5 files, 48 tests passed |
-| End-to-end, Chromium (`npm run test:e2e`) | 6 of 6 passed (desktop + mobile viewport) |
-| `npm run build` | Pass (19 routes) |
+| Vitest total | 7 files, 65 tests passed |
+| End-to-end, Chromium (`npm run test:e2e`) | 10 of 10 passed (desktop + mobile viewport) |
+| `npm run build` | Pass (25 routes) |
 | `npm run lint`, `npm run typecheck` | Clean |
 
 ## Completed
@@ -53,9 +53,19 @@ Last updated: 25 Dec 2026.
 - CSV/XLSX import: upload, column mapping, validation preview, per-row skip, commit, error report download; formula injection neutralised; 5 MB / 5,000 rows.
 - Opportunities can only be opened from a qualified lead (DB-enforced).
 
+**Phase 3 – Integrations** (details in [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md))
+- Meta Lead Ads webhook: verify handshake, `X-Hub-Signature-256` check, server-side Graph read, mapping to an attributed lead (campaign, ad set, ad, form, answers). One leadgen id creates one lead; replays create none.
+- WhatsApp Cloud API webhook: signed inbound messages and delivery/read updates, keyed by business-scoped user id, click-to-WhatsApp ad referral kept, STOP opt-out, statuses never go backwards.
+- WhatsApp inbox: views (all, unread, unreviewed, mine), human classification (audited), assignment, opt-out toggle, same-phone lead suggestions, link or create lead (never automatic).
+- Website form endpoint: Zod validation, required consent, UTM/gclid capture, honeypot, time-to-submit, link count, per-IP rate limit, CORS allow-list, idempotent submission id.
+- Webhook ledger with retry (Meta retry plus manual Retry button) and visible errors.
+- Integrations page: state per provider, missing env var names, endpoint URLs, last verified/event/error, live Test connection (read-only Graph call), test events that never write leads, enable/disable.
+- Health fields (verified, last event, errors) can only be written by the server, enforced by a DB trigger.
+
 ## Pending
 
-- Phases 3–10 as listed above.
+- Phases 4–10 as listed above.
+- WhatsApp replies (with the Phase 8 approval gate) and media download into private Storage.
 - `supabase/seed.sql` with synthetic demo data.
 - SETUP.md (hosted Supabase project, Vercel or other host), ARCHITECTURE.md, ROLE_PERMISSION_MATRIX.md, runbooks.
 
@@ -65,7 +75,13 @@ Last updated: 25 Dec 2026.
 
 ## Credential-dependent (built in test mode, never shown as live)
 
-None yet. From Phase 3 on, each integration ships with adapter, settings UI, webhook endpoint, health status and test mode, and is marked **Awaiting credentials** until real keys are added on the server.
+| Integration | Needs | Current state |
+|---|---|---|
+| Meta Lead Ads | META_APP_ID, META_APP_SECRET, META_WEBHOOK_VERIFY_TOKEN, META_ACCESS_TOKEN, META_PAGE_ID; Page subscribed to `leadgen` | Awaiting credentials |
+| WhatsApp Business Platform | META_APP_SECRET, META_WEBHOOK_VERIFY_TOKEN, META_ACCESS_TOKEN, WHATSAPP_BUSINESS_ACCOUNT_ID, WHATSAPP_PHONE_NUMBER_ID | Awaiting credentials |
+| WhatsApp media download to Storage | Live access token | Not built (metadata stored) |
+| Website form | SUPABASE_SERVICE_ROLE_KEY; WEBSITE_ALLOWED_ORIGINS for browser posts | Ready once deployed |
+| Google Ads lead-form sync | A verified API contract + developer token | Not built; use website form (gclid) or CSV import |
 
 ## Needs verification on hosted Supabase
 

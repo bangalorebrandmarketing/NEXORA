@@ -15,11 +15,16 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    label: "Messages",
+    items: [{ href: "/inbox", label: "WhatsApp inbox", permission: "messaging.read", mobile: true }],
+  },
+  {
     label: "Settings",
     items: [
       { href: "/settings/users", label: "Users & invitations", permission: "users.read" },
       { href: "/settings/roles", label: "Roles & permissions", permission: "users.read" },
       { href: "/settings/lead-sources", label: "Lead sources", permission: "settings.manage" },
+      { href: "/settings/integrations", label: "Integrations", permission: "integrations.read" },
       { href: "/settings/audit", label: "Audit log", permission: "audit.read" },
     ],
   },

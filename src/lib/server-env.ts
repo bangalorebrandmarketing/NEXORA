@@ -8,11 +8,38 @@ const schema = z.object({
   APP_BASE_URL: z.url().default("http://localhost:3000"),
   APP_ENV: z.enum(["development", "staging", "production", "test"]).default("development"),
   ENCRYPTION_KEY: z.string().min(32).optional(),
+  // Meta / WhatsApp (one Meta app signs both webhooks)
+  META_APP_ID: z.string().min(1).optional(),
+  META_APP_SECRET: z.string().min(1).optional(),
+  META_WEBHOOK_VERIFY_TOKEN: z.string().min(1).optional(),
+  META_ACCESS_TOKEN: z.string().min(1).optional(),
+  META_PAGE_ID: z.string().min(1).optional(),
+  META_GRAPH_VERSION: z.string().regex(/^v\d+\.\d+$/).default("v27.0"),
+  WHATSAPP_BUSINESS_ACCOUNT_ID: z.string().min(1).optional(),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().min(1).optional(),
+  // Google
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  GOOGLE_REDIRECT_URI: z.string().min(1).optional(),
+  GOOGLE_ADS_DEVELOPER_TOKEN: z.string().min(1).optional(),
+  GOOGLE_ADS_CUSTOMER_ID: z.string().min(1).optional(),
+  // Website form: comma-separated origins allowed to post from a browser
+  WEBSITE_ALLOWED_ORIGINS: z.string().optional(),
 });
 
 export type ServerEnv = z.infer<typeof schema>;
 let cached: ServerEnv | undefined;
 export function serverEnv(): ServerEnv {
-  cached ??= schema.parse(process.env);
+  cached ??= schema.parse(blankToUndefined(process.env));
   return cached;
+}
+
+/** Tests change env between cases; production never calls this. */
+export function resetServerEnvCache() {
+  cached = undefined;
+}
+
+// `KEY=` in an env file means "not set", not "empty secret".
+function blankToUndefined(env: NodeJS.ProcessEnv) {
+  return Object.fromEntries(Object.entries(env).map(([k, v]) => [k, v === "" ? undefined : v]));
 }

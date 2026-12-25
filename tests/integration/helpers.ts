@@ -35,3 +35,9 @@ export async function ctxFor(userId: string): Promise<Ctx> {
   if (!user) throw new Error("profile not visible");
   return { supabase, user, requestId: randomUUID() };
 }
+
+/** Service-role client, as the verified webhook routes use on the server. */
+export function serviceClient() {
+  const token = jwt.sign({ role: "service_role" }, JWT_SECRET, { expiresIn: "1h" });
+  return clientFor(token);
+}

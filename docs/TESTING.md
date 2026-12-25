@@ -18,6 +18,8 @@ Four layers. Each phase adds tests at every layer it touches.
 
 The e2e global setup clears `rate_limits` in `nexora_e2e` before each run, because the sign-in limiter (8 attempts per email per 5 minutes) is real and the suite signs the same test users in several times. It refuses to run against any database not named `nexora_e2e`.
 
+After applying a new migration to a running PostgREST database, run `notify pgrst, 'reload schema'` or new tables return "not in the schema cache".
+
 ## Rules
 
 - No mocks for the database or auth in DB, integration or e2e tests.
