@@ -5,9 +5,12 @@ import { getEngagement, type DeliverableRow } from "@/server/engagements/engagem
 import { DELIVERABLE_FLOW, UNUSED_LABELS } from "@/server/engagements/schemas";
 import { AppError } from "@/lib/result";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
-import { fmtDate, fmtDateTime, humanize } from "@/lib/format";
+import { fmtDate, fmtDateTime, fmtMoney, humanize } from "@/lib/format";
 import { SmallAction } from "@/components/sales/sales-forms";
 import * as A from "../actions";
+import { costSummary, engagementTasks, listManpower } from "@/server/delivery/delivery";
+import { listServices } from "@/server/sales/sales";
+import { DependencyForm, GenerateTasksForm, ManagerForm, TaskEdit, TaskForm, TaskStatusControl } from "@/components/delivery/delivery-forms";
 import { AmendmentForm, CommitmentForm, DelayForm, DeliverableForm, MarkSignedForm, PaymentConditionForm, StaffDecisionForm } from "@/components/engagements/engagement-forms";
 
 export const metadata = { title: "Engagement" };
@@ -27,6 +30,17 @@ export default async function EngagementPage({ params }: { params: Promise<{ id:
   const editable = ["draft", "commercial_review"].includes(e.status);
   const live = ["active", "paused"].includes(e.status);
   const working = e.status === "active"; // paused work shows, but nothing moves until resumed
+  const taskWrite = perms.has("tasks.write");
+  const [{ tasks, deps }, team, cost, services] = await Promise.all([
+    perms.has("tasks.read_all") || taskWrite ? engagementTasks(ctx, e.id) : Promise.resolve({ tasks: [], deps: [] }),
+    taskWrite || write ? listManpower(ctx) : Promise.resolve([]),
+    costSummary(ctx, e.id),
+    write && e.type === "retainer" && perms.has("services.read") ? listServices(ctx) : Promise.resolve([]),
+  ]);
+  const people = team.filter((m) => m.status === "active").map((m) => ({ id: m.id, label: m.full_name }));
+  const managers = team.filter((m) => m.profile_id && m.status === "active").map((m) => ({ id: m.profile_id as string, label: m.full_name }));
+  const taskTitle = new Map(tasks.map((t) => [t.id, t.title]));
+  const signedOrLater = ["signed", "payment_condition_met", "active", "paused"].includes(e.status);
   const amendOptions = e.status === "active" ? ["pause", "date_change", "termination", ...(e.type === "retainer" ? ["renewal"] : [])]
     : e.status === "paused" ? ["resume", "date_change", "termination"] : ["expired", "completed"].includes(e.status) && e.type === "retainer" ? ["renewal"] : [];
 
@@ -74,7 +88,7 @@ export default async function EngagementPage({ params }: { params: Promise<{ id:
                 ))}
                 {commitments.length === 0 && <li className="text-muted">No commitments yet. Add what BBM delivers each period, exactly as agreed.</li>}
               </ul>
-              {write && editable && <CommitmentForm engagementId={e.id} />}
+              {write && editable && <CommitmentForm engagementId={e.id} services={services.map((x) => ({ id: x.id, label: x.name }))} />}
             </Card>
           )}
           {e.type === "retainer" ? periods.map((p) => {
@@ -96,6 +110,31 @@ export default async function EngagementPage({ params }: { params: Promise<{ id:
               <ul className="space-y-2">{deliverables.map((d) => <Item key={d.id} d={d} />)}</ul>
               {deliverables.length === 0 && <p className="text-sm text-muted">No deliverables yet.</p>}
               {write && !["completed", "terminated", "expired"].includes(e.status) && <DeliverableForm engagementId={e.id} />}
+            </Card>
+          )}
+          {(perms.has("tasks.read_all") || taskWrite) && signedOrLater && (
+            <Card className="space-y-3" data-testid="tasks-card">
+              <h2 className="font-display text-lg font-semibold">Tasks</h2>
+              {taskWrite && <GenerateTasksForm engagementId={e.id} periods={e.type === "retainer" ? periods.filter((p) => p.status !== "closed").map((p) => ({ id: p.id, label: `Period ${p.seq}` })) : undefined} />}
+              <ul className="space-y-2">{tasks.map((t) => {
+                const after = deps.filter((d) => d.task_id === t.id);
+                return (
+                  <li key={t.id} className="rounded-md border border-line p-3 text-sm" data-testid="task" data-task={t.title}>
+                    <div className="flex flex-wrap items-center gap-2"><span className="font-medium">{t.title}</span><Badge tone={t.status === "done" ? "good" : t.status === "blocked" ? "bad" : t.status === "in_progress" ? "info" : "neutral"}>{humanize(t.status)}</Badge>{t.role_label && <Badge>{t.role_label}</Badge>}
+                      <span className="text-xs text-muted">{Number(t.actual_hours)} of {Number(t.planned_hours)} h{t.due_date && ` · due ${fmtDate(t.due_date)}`}{t.assignee_id ? ` · ${people.find((p) => p.id === t.assignee_id)?.label ?? "assigned"}` : " · unassigned"}</span></div>
+                    {t.blocked_reason && <p className="text-xs text-brand-pink">Blocked: {t.blocked_reason}</p>}
+                    {after.length > 0 && <p className="text-xs text-muted">After: {after.map((d) => taskTitle.get(d.depends_on_id)).join(", ")}</p>}
+                    {taskWrite && (
+                      <div className="mt-2 space-y-2">
+                        <TaskEdit id={t.id} engagementId={e.id} assignee={t.assignee_id} due={t.due_date} hours={String(Number(t.planned_hours))} people={people} />
+                        <TaskStatusControl id={t.id} status={t.status} team />
+                        {!["done", "cancelled"].includes(t.status) && <DependencyForm engagementId={e.id} taskId={t.id} options={tasks.filter((o) => o.id !== t.id && !after.some((d) => d.depends_on_id === o.id)).map((o) => ({ id: o.id, label: o.title }))} />}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}{tasks.length === 0 && <li className="text-sm text-muted">No tasks yet.</li>}</ul>
+              {taskWrite && <details className="rounded-md border border-line p-3"><summary className="cursor-pointer text-sm font-medium">Add a task</summary><div className="mt-3"><TaskForm engagementId={e.id} people={people} deliverables={deliverables.filter((d) => OPEN.includes(d.status)).map((d) => ({ id: d.id, label: d.title }))} /></div></details>}
             </Card>
           )}
           <Card className="space-y-3">
@@ -130,6 +169,23 @@ export default async function EngagementPage({ params }: { params: Promise<{ id:
             {live && <p>Work is {e.status}. Changes to term, pause, renewal or termination go through an authorised amendment.</p>}
             {["completed", "terminated", "expired"].includes(e.status) && <p>This engagement is {e.status}.</p>}
           </Card>
+          {write && (
+            <Card className="space-y-2 text-sm">
+              <h2 className="font-display text-base font-semibold">Team</h2>
+              <ManagerForm engagementId={e.id} current={e.manager_id} people={managers} />
+              <p className="text-xs text-muted">The project manager sees this client and approves the team’s time on it.</p>
+            </Card>
+          )}
+          {cost && (
+            <Card className="space-y-1 text-sm" data-testid="internal-cost">
+              <h2 className="font-display text-base font-semibold">Internal cost (restricted)</h2>
+              <p>Planned {cost.planned_hours} h · approved {cost.approved_hours} h</p>
+              <p className="font-medium">Cost to date {fmtMoney(cost.cost)}</p>
+              <ul className="text-xs text-muted">{cost.people.map((p) => <li key={p.name}>{p.name}: {p.hours} h × {p.rate === null ? "rate missing" : fmtMoney(p.rate)}</li>)}</ul>
+              {cost.missing_rates.length > 0 && <p className="text-xs text-brand-pink">Cost rate missing for {cost.missing_rates.join(", ")}. Add it in People.</p>}
+              <p className="text-xs text-muted">Never shown to clients.</p>
+            </Card>
+          )}
           <Card className="space-y-1 text-sm">
             <h2 className="font-display text-base font-semibold">Terms</h2>
             {e.type === "retainer" && <>

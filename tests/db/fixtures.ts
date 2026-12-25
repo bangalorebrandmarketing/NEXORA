@@ -27,7 +27,7 @@ export async function accepted(db: Db) {
   await db.as(bd, () => db.q(`select public.submit_quotation($1)`, [q]));
   await db.as(admin, () => db.q(`select public.decide_quotation($1, true)`, [q]));
   await db.as(bd, () => db.q(`select public.accept_quotation($1, 'Email from Asha on 2 Jan')`, [q]));
-  return { bd, admin, lead, opp, q };
+  return { bd, admin, lead, opp, q, svc };
 }
 
 export async function activeTemplate(db: Db, admin: string) {

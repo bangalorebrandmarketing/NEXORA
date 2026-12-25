@@ -8,7 +8,7 @@ export interface EngagementRow {
   id: string; client_id: string; agreement_id: string | null; quotation_id: string | null; type: "one_time" | "retainer"; title: string; status: string;
   scope: string | null; exclusions: string | null; acceptance_criteria: string | null; start_date: string; original_end_date: string; revised_end_date: string | null;
   period_frequency: string | null; custom_period_days: number | null; unused_policy: string | null; renewal_rule: string | null; billing_frequency: string | null;
-  payment_condition: string | null; payment_condition_met_at: string | null; payment_condition_evidence: string | null; created_at: string;
+  payment_condition: string | null; payment_condition_met_at: string | null; payment_condition_evidence: string | null; manager_id: string | null; created_at: string;
 }
 export interface DeliverableRow {
   id: string; period_id: string | null; title: string; kind: string; status: string; original_due_date: string | null; revised_due_date: string | null;
@@ -29,7 +29,7 @@ export async function getEngagement(ctx: Ctx, id: string) {
   if (!e) throw new AppError("not_found", "Engagement not found.");
   const [client, commitments, periods, deliverables, delays, amendments, agreements] = await Promise.all([
     ctx.supabase.from("clients").select("id,display_name").eq("id", e.client_id).single(),
-    ctx.supabase.from("engagement_commitments").select("id,name,kind,quantity,due_anchor,due_offset_days,review_days").eq("engagement_id", id).order("position").order("name"),
+    ctx.supabase.from("engagement_commitments").select("id,name,kind,quantity,due_anchor,due_offset_days,review_days,service_id").eq("engagement_id", id).order("position").order("name"),
     ctx.supabase.from("retainer_periods").select("id,seq,start_date,end_date,status").eq("engagement_id", id).order("seq"),
     ctx.supabase.from("deliverables").select("id,period_id,title,kind,status,original_due_date,revised_due_date,client_decision_due,revision_count,last_client_note,carried_from_id,delivered_at").eq("engagement_id", id).order("original_due_date").order("title"),
     ctx.supabase.from("delay_records").select("id,deliverable_id,cause,days_late,description,proposed_new_date,status,created_at").eq("engagement_id", id).order("created_at", { ascending: false }),

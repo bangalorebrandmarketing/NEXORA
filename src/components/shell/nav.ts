@@ -26,6 +26,14 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    label: "Delivery",
+    items: [
+      { href: "/work", label: "My work", permission: "tasks.read_assigned", mobile: true },
+      { href: "/timesheets", label: "Timesheets", permission: "timesheets.write_own", mobile: true },
+      { href: "/people", label: "People", permission: "people.read" },
+    ],
+  },
+  {
     label: "Messages",
     items: [{ href: "/inbox", label: "WhatsApp inbox", permission: "messaging.read", mobile: true }],
   },

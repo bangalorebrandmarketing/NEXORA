@@ -16,7 +16,7 @@ Last updated: 25 Dec 2026.
 | 4 | Sales: opportunities, discovery, research, BRD, services catalogue, quotations, letterhead PDFs | Done (PDFs generated on request; stored copies wait for hosted Storage) | Unit, DB, e2e |
 | 5 | Clients, onboarding, agreements and signatures | Done with manual signing (eSign provider not chosen yet; file uploads wait for hosted Storage) | Unit, DB, e2e |
 | 6 | Engagements: one-time projects and retainers (monthly cycles) | Done (delivery tasks and timesheets come in Phase 7; invoices in Phase 8) | DB, e2e |
-| 7 | Delivery and manpower: tasks, timesheets, internal cost | Not started | |
+| 7 | Delivery and manpower: tasks, timesheets, internal cost | Done (attendance import and manpower payments come with Finance in Phase 8) | DB, e2e |
 | 8 | Finance and communications: invoices, payments, approved email | Not started | |
 | 9 | AI assistant (human-approved only) and mobile PWA polish | Not started | |
 | 10 | Production readiness: backups, monitoring, runbooks, hosted verification | Not started | |
@@ -28,9 +28,9 @@ Last updated: 25 Dec 2026.
 | Unit (`npm run test:unit`) | Pass |
 | Database / RLS (`npm run test:db`) | Pass |
 | Integration through PostgREST (`npm run test:integration`) | Pass |
-| Vitest total | 12 files, 82 tests passed |
-| End-to-end, Chromium (`npm run test:e2e`) | 11 of 11 passed (desktop + mobile viewport) |
-| `npm run build` | Pass (40 routes) |
+| Vitest total | 13 files, 85 tests passed |
+| End-to-end, Chromium (`npm run test:e2e`) | 12 of 12 passed (desktop + mobile viewport) |
+| `npm run build` | Pass (43 routes) |
 | `npm run lint`, `npm run typecheck` | Clean |
 
 ## Completed
@@ -93,9 +93,20 @@ Last updated: 25 Dec 2026.
 - Client portal shows items waiting for the client's approval with the decision date.
 - Billing stays separate from delivery: nothing in engagements changes invoices or payments.
 
+**Phase 7 – Delivery and manpower**
+- Tasks per engagement with owner, assignee, role, priority, planned start/due, acceptance criteria, planned hours, and actual hours from approved timesheets. Tasks can be added once an engagement is signed; work starts only while it is active.
+- "Generate tasks from services": one-time projects use the accepted quotation's services and their task templates (hours × quantity); retainers generate tasks per deliverable of a chosen period from the service set on each commitment. Running it twice adds nothing.
+- Dependencies within an engagement, with loop detection. A task cannot start until everything it depends on is done, even when the employee cannot see the other task.
+- Employees see only their own tasks (My work) with client and engagement names, can move status (including blocked with a reason), and cannot change details, close or cancel. Clients see no tasks.
+- Team board for project managers and admins: overdue, due in 3 days, blocked, waiting for client input, over planned hours, unassigned.
+- People: salaried and contract team members, skills, weekly capacity, open planned hours, login link, leave requests and approval. A project manager is assigned to a client through the engagements they manage.
+- Timesheets: daily entries against a task (client work) or a non-client category; max 16 hours a day; submit for approval; approvers cannot approve their own time; approved entries are locked.
+- Two ledgers: delivery hours (approved timesheet hours) and payable hours for contractors, which the approver can set lower than the hours worked but never higher, with the agreed rate snapshotted.
+- Internal cost per engagement (approved hours × salaried cost per productive hour or contract rate) is visible only to `people.costs` / `pricing.internal`, with a warning when a rate is missing. Never shown to clients or employees.
+
 ## Pending
 
-- Phases 7–10 as listed above.
+- Phases 8–10 as listed above.
 - eSign provider adapter (choice pending with BBM) and storing signed copies and checklist files in private Storage once the hosted project exists.
 - Store generated PDFs in the private `commercial-documents` bucket once a hosted Supabase project exists (no local Storage API); agreements/MOU/SOW from BBM templates in Phase 5.
 - WhatsApp replies (with the Phase 8 approval gate) and media download into private Storage.

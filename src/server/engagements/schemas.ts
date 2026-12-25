@@ -44,6 +44,7 @@ export const engagementCreateSchema = z.object({
 
 export const commitmentSchema = z.object({
   engagement_id: z.uuid(),
+  service_id: z.union([z.uuid(), z.literal("")]).optional().transform((v) => v || null),
   name: z.string().trim().min(1).max(200),
   kind: z.enum(COMMITMENT_KINDS),
   quantity: z.coerce.number().int().min(1).max(500),

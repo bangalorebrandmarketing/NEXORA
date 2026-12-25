@@ -40,13 +40,14 @@ export function NewEngagementForm({ clientId, quotationId, defaultTitle }: { cli
   );
 }
 
-export function CommitmentForm({ engagementId }: { engagementId: string }) {
+export function CommitmentForm({ engagementId, services = [] }: { engagementId: string; services?: { id: string; label: string }[] }) {
   const { pending, error, run } = useAction();
   return (
     <form className="space-y-2" onSubmit={(e) => { const form = e.currentTarget; const o = formObj(e); run(() => A.addCommitmentAction({ ...o, engagement_id: engagementId }), () => form.reset()); }}>
       <div className="grid gap-2 sm:grid-cols-3">
         <Field label="Deliverable" error={f(error, "name")}><Input name="name" placeholder="Social post" required /></Field>
         <Field label="Kind"><Select name="kind">{COMMITMENT_KINDS.map((k) => <option key={k} value={k}>{kindLabel(k)}</option>)}</Select></Field>
+        <Field label="Service" hint="Its task template generates the work"><Select name="service_id"><option value="">—</option>{services.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</Select></Field>
         <Field label="Quantity per period" error={f(error, "quantity")}><Input type="number" name="quantity" min={1} max={500} defaultValue={1} required /></Field>
         <Field label="Due" hint="Spread evenly, or a set number of days from the period start or end">
           <Select name="due_anchor" defaultValue="spread"><option value="spread">Spread across the period</option><option value="period_start">Days after period start</option><option value="period_end">Days after period end</option></Select>
