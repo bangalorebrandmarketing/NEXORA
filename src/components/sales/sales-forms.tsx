@@ -364,6 +364,12 @@ export function OrgProfileForm({ initial }: { initial: Record<string, string | n
         {F({ k: "tax_id_label", label: "Tax ID label", hint: "Only if registered, e.g. GSTIN" })}{F({ k: "tax_id", label: "Tax ID" })}
       </div>
       {F({ k: "address", label: "Address", hint: "Leave blank until BBM confirms an address. PDFs never invent one." })}
+      <h3 className="pt-2 font-display font-semibold">Invoicing</h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {F({ k: "invoice_prefix", label: "Invoice number prefix", hint: "Invoices are numbered PREFIX/YY-YY/0001 per financial year" })}
+      </div>
+      <Field label="Payment instructions (bank / UPI), printed on invoices" hint="Exactly as BBM's bank details read"><Textarea name="payment_instructions" rows={3} defaultValue={initial.payment_instructions ?? ""} /></Field>
+      <Field label="Default payment terms for new invoices"><Textarea name="default_payment_terms" rows={2} defaultValue={initial.default_payment_terms ?? ""} /></Field>
       <Msg error={error} done={done} />
       <Button disabled={pending}>Save organisation details</Button>
     </form>

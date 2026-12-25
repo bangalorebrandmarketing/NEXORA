@@ -99,7 +99,8 @@ test("delivery: people, tasks with dependencies, employee work, timesheet approv
 
   // Employee logs and submits time; the PM approves with fewer payable hours.
   await emp.goto("/timesheets");
-  await emp.getByLabel("Date").fill(new Date().toISOString().slice(0, 10));
+  // A different day in the visible 3-week window per run, so repeat runs never hit the 16-hours-a-day cap.
+  await emp.getByLabel("Date").fill(new Date(Date.now() - (Number(stamp) % 20) * 864e5).toISOString().slice(0, 10));
   await emp.getByLabel("Hours").fill("5");
   await emp.getByLabel("Task").selectOption({ label: `Delivery Test Co ${stamp}: Design homepage` });
   await emp.getByLabel("What you did").fill(`Homepage layout ${stamp}`);

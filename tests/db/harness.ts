@@ -48,11 +48,18 @@ export async function withDb(fn: (db: Db) => Promise<void>) {
           : JSON.stringify({ role: "anon" });
         await conn.query(`select set_config('request.jwt.claims', $1, true)`, [claims]);
         await conn.query(userId ? "set local role authenticated" : "set local role anon");
+        let failed = false;
         try {
           return await fn2();
+        } catch (e) {
+          failed = true;
+          throw e;
         } finally {
-          await conn.query("reset role");
-          await conn.query(`select set_config('request.jwt.claims', '', true)`);
+          // After a failed statement the transaction is aborted; resetting would mask the real error.
+          if (!failed) {
+            await conn.query("reset role");
+            await conn.query(`select set_config('request.jwt.claims', '', true)`);
+          }
         }
       },
       async fails(sql, params) {

@@ -142,4 +142,6 @@ export const orgProfileSchema = z.object({
   tagline: txt(200), phone: txt(60), email: z.union([z.email(), z.literal("")]).optional().transform((v) => v || undefined),
   website: z.union([z.url({ protocol: /^https$/ }), z.literal("")]).optional().transform((v) => v || undefined),
   address: txt(500), tax_id_label: txt(60), tax_id: txt(60),
+  invoice_prefix: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{1,8}$/, "1–8 letters, digits or dashes").default("BBM"),
+  payment_instructions: txt(2000), default_payment_terms: txt(2000),
 });

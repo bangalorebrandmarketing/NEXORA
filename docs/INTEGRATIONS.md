@@ -33,7 +33,7 @@ Every inbound event is stored in `webhook_events`, unique by provider and extern
 - Messages land in **WhatsApp inbox** as *Unreviewed*. A person classifies the sender (prospect, client, vendor, spam, personal), assigns the chat, and links an existing lead (same-phone matches are suggested) or creates one. Nothing is linked automatically.
 - A message that says only STOP or UNSUBSCRIBE marks the contact opted out. Staff can review that.
 - Media: provider metadata is stored. Downloading files into private Storage is pending (needs the access token in a live environment).
-- Replies are not built yet. They will go through the human approval gate in the communications module.
+- Replies are drafted from the conversation and go through the approval gate (see WhatsApp replies below).
 
 ## BBM website form
 
@@ -46,3 +46,21 @@ Every inbound event is stored in `webhook_events`, unique by provider and extern
 ## Google Ads
 
 Direct lead-form sync is **not built**. No official API or webhook contract for Google Ads lead forms was verified during the build, and the spec forbids inventing one. Until one is verified, Google leads arrive through the website form (with `gclid`) or CSV import with source Google.
+
+## Gmail (sending approved emails)
+
+- Sending only: `POST https://gmail.googleapis.com/gmail/v1/users/me/messages/send` with a base64url RFC 2822 message in `raw`. The OAuth token comes from `https://oauth2.googleapis.com/token` with the stored refresh token.
+- Scope: `https://www.googleapis.com/auth/gmail.send` only. Google treats it as a sensitive scope, so the OAuth app needs verification (or must stay in testing with BBM's own account as a test user).
+- Server env: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_SENDER` (the mailbox the token belongs to). Never in the browser or the repository.
+- A message is sent only when it is approved and unchanged since approval (hash check in the database). The Gmail message id is stored; that proves Google accepted it, not that it was delivered.
+- Without the variables, pressing send records an "awaiting credentials" attempt and sends nothing.
+
+## WhatsApp replies
+
+- Cloud API `POST /{version}/{phone-number-id}/messages` with `type: text`, to the contact's `wa_id`, or to the business-scoped user id (`recipient`) when the user shared no phone.
+- Free-form text only within 24 hours of the customer's last message; outside that window only approved templates are allowed, and none are configured yet, so the send is refused. Opted-out contacts are never messaged.
+- Same approval gate as email. The returned `wamid` is stored and later status webhooks update it.
+
+## Scheduled notifications
+
+- `GET` or `POST /api/cron/notifications` with `Authorization: Bearer $CRON_SECRET` runs `generate_notifications()` with the service role. It is idempotent, so any interval works (hourly is enough). Without `CRON_SECRET` the route answers 503.

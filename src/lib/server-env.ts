@@ -23,6 +23,11 @@ const schema = z.object({
   GOOGLE_REDIRECT_URI: z.string().min(1).optional(),
   GOOGLE_ADS_DEVELOPER_TOKEN: z.string().min(1).optional(),
   GOOGLE_ADS_CUSTOMER_ID: z.string().min(1).optional(),
+  // Gmail sending (OAuth client above + a refresh token for the BBM mailbox; scope gmail.send only)
+  GMAIL_REFRESH_TOKEN: z.string().min(1).optional(),
+  GMAIL_SENDER: z.string().email().optional(),
+  // Scheduled jobs (notifications): callers must send Authorization: Bearer <CRON_SECRET>
+  CRON_SECRET: z.string().min(24).optional(),
   // Website form: comma-separated origins allowed to post from a browser
   WEBSITE_ALLOWED_ORIGINS: z.string().optional(),
 });

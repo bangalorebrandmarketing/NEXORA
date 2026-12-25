@@ -8,6 +8,8 @@ import { fmtDate } from "@/lib/format";
 import { ItemAnswer } from "@/components/clients/client-forms";
 import { portalReviews } from "@/server/engagements/engagements";
 import { PortalDecisionForm } from "@/components/engagements/engagement-forms";
+import { portalInvoices } from "@/server/finance/finance";
+import { fmtMoney, humanize } from "@/lib/format";
 
 export const metadata = { title: "Client portal" };
 
@@ -18,10 +20,11 @@ export default async function Portal() {
   if (!ctx) redirect("/login");
   if (ctx.user.userType !== "client") redirect("/");
   const client = unwrap(await ctx.supabase.from("clients").select("display_name").eq("id", ctx.user.clientId!).maybeSingle()) as { display_name: string } | null;
-  const [docs, checklist, reviews] = await Promise.all([
+  const [docs, checklist, reviews, invoices] = await Promise.all([
     ctx.supabase.from("documents").select("id,title,category,current_version_no,updated_at").order("updated_at", { ascending: false }).then(unwrap) as Promise<{ id: string; title: string; category: string; current_version_no: number; updated_at: string }[]>,
     portalChecklist(ctx),
     portalReviews(ctx),
+    portalInvoices(ctx),
   ]);
   return (
     <main className="mx-auto max-w-3xl space-y-4 px-4 py-8">
@@ -55,6 +58,19 @@ export default async function Portal() {
               </li>
             ))}
           </ul>
+        </Card>
+      )}
+      {invoices.length > 0 && (
+        <Card>
+          <h2 className="mb-2 font-display text-lg font-semibold">Invoices</h2>
+          <ul className="space-y-1 text-sm">{invoices.map((i) => (
+            <li key={i.id} className="flex flex-wrap items-center gap-2" data-testid="portal-invoice">
+              <a className="font-medium underline" href={`/api/finance/invoices/${i.id}/pdf`} target="_blank" rel="noreferrer">{i.number}</a>
+              <span>{fmtDate(i.issue_date)}</span><span>{fmtMoney(i.total)}</span>
+              {i.status !== "paid" && <span>· balance {fmtMoney(i.balance)}, due {fmtDate(i.due_date)}</span>}
+              <Badge tone={i.status === "paid" ? "good" : "warn"}>{humanize(i.status)}</Badge>
+            </li>
+          ))}</ul>
         </Card>
       )}
       <Card>

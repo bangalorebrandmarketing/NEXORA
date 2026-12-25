@@ -284,7 +284,7 @@ export async function newQuotationVersion(ctx: Ctx, fromId: string) {
 // Organisation profile (letterhead) ------------------------------------------------
 export async function getOrgProfile(ctx: Ctx) {
   requireStaff(ctx);
-  return unwrap(await ctx.supabase.from("org_profile").select("brand_name,legal_name,tagline,phone,email,website,address,tax_id_label,tax_id,updated_at").single()) as OrgProfile & { updated_at: string };
+  return unwrap(await ctx.supabase.from("org_profile").select("brand_name,legal_name,tagline,phone,email,website,address,tax_id_label,tax_id,invoice_prefix,payment_instructions,default_payment_terms,updated_at").single()) as OrgProfile & { updated_at: string; invoice_prefix: string; payment_instructions: string | null; default_payment_terms: string | null };
 }
 export async function saveOrgProfile(ctx: Ctx, d: z.infer<typeof orgProfileSchema>) {
   require(ctx, "settings.manage");

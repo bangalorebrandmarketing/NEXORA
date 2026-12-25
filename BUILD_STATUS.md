@@ -16,8 +16,8 @@ Last updated: 25 Dec 2026.
 | 4 | Sales: opportunities, discovery, research, BRD, services catalogue, quotations, letterhead PDFs | Done (PDFs generated on request; stored copies wait for hosted Storage) | Unit, DB, e2e |
 | 5 | Clients, onboarding, agreements and signatures | Done with manual signing (eSign provider not chosen yet; file uploads wait for hosted Storage) | Unit, DB, e2e |
 | 6 | Engagements: one-time projects and retainers (monthly cycles) | Done (delivery tasks and timesheets come in Phase 7; invoices in Phase 8) | DB, e2e |
-| 7 | Delivery and manpower: tasks, timesheets, internal cost | Done (attendance import and manpower payments come with Finance in Phase 8) | DB, e2e |
-| 8 | Finance and communications: invoices, payments, approved email | Not started | |
+| 7 | Delivery and manpower: tasks, timesheets, internal cost | Done (attendance import not built: no attendance source chosen) | DB, e2e |
+| 8 | Finance and communications: invoices, payments, expenses, approved email/WhatsApp, notifications | Done; Gmail and WhatsApp sending awaiting credentials; tax rules wait for BBM's accountant | Unit, DB, e2e |
 | 9 | AI assistant (human-approved only) and mobile PWA polish | Not started | |
 | 10 | Production readiness: backups, monitoring, runbooks, hosted verification | Not started | |
 
@@ -28,9 +28,9 @@ Last updated: 25 Dec 2026.
 | Unit (`npm run test:unit`) | Pass |
 | Database / RLS (`npm run test:db`) | Pass |
 | Integration through PostgREST (`npm run test:integration`) | Pass |
-| Vitest total | 13 files, 85 tests passed |
-| End-to-end, Chromium (`npm run test:e2e`) | 12 of 12 passed (desktop + mobile viewport) |
-| `npm run build` | Pass (43 routes) |
+| Vitest total | 16 files, 97 tests passed |
+| End-to-end, Chromium (`npm run test:e2e`) | 13 of 13 passed (desktop + mobile viewport) |
+| `npm run build` | Pass (56 routes) |
 | `npm run lint`, `npm run typecheck` | Clean |
 
 ## Completed
@@ -104,12 +104,28 @@ Last updated: 25 Dec 2026.
 - Two ledgers: delivery hours (approved timesheet hours) and payable hours for contractors, which the approver can set lower than the hours worked but never higher, with the agreed rate snapshotted.
 - Internal cost per engagement (approved hours × salaried cost per productive hour or contract rate) is visible only to `people.costs` / `pricing.internal`, with a warning when a rate is missing. Never shown to clients or employees.
 
+**Phase 8 – Finance and communications**
+- Tax rules are configured by an admin (Settings, Tax rules) as BBM's accountant advises. Nothing about GST status or rate is assumed; charging tax is refused until BBM's tax registration is in Organisation details.
+- Invoice drafts come from the commercial record: one-time engagements copy the accepted quotation's agreed line totals; retainers bill the quotation's monthly items once per period (one live invoice per period). Lines can be added or removed while a draft.
+- Issuing is a person's action (`finance.write`): it assigns `PREFIX/YY-YY/NNNN` per Indian financial year, requires the client's legal name and billing address (and PO number where the client needs one), freezes BBM's and the client's billing details, and locks the invoice. Corrections after issue are credit notes; an unpaid invoice can be voided with a reason (its number stays used).
+- Invoice PDF on the BBM letterhead from the frozen snapshot, with taxable value, each tax, total, credits, received and balance due; clients download their own issued invoices from the portal.
+- Payments are recorded only by `payments.reconcile` with a method, reference (UTR, cheque no.) and evidence, never in the future; receipts are numbered `BBM-R-YYYY-NNNN`. Partial payments, later allocation of unapplied money, TDS recorded when the client deducted it, and outstanding balance per invoice. Payments, allocations and credit notes cannot be edited.
+- Expenses (vendor bills, media spend, subscriptions, travel, production, office) as direct cost when linked to an engagement or overhead otherwise. Tool subscriptions with renewal dates, seats, limits and percentage allocation to engagements. Contractor payouts against approved, unpaid payable hours.
+- Engagement profitability (restricted to `finance.read` / `pricing.internal`): quoted, invoiced, credited, received, outstanding, direct expenses, people cost, contribution; never shown to clients. Billing never changes delivery state.
+- Communication gate: every email and WhatsApp reply is a draft → submitted → approved by `comms.approve` → sent by `comms.send`. Approval is tied to a hash of recipients, subject, body and attachments; any change, including adding or removing an attachment, sends it back to draft. The approver approves the exact version on screen (a stale view is refused).
+- Gmail adapter (users.messages.send, `gmail.send` scope) builds the RFC 2822 message with quotation, agreement or invoice PDFs generated at send time, never from Google Drive. WhatsApp replies use the Cloud API text message only inside the 24-hour window and never to opted-out contacts; outside it the send is refused (approved templates are not set up). The provider's message id, status and errors are stored; "sent" means the provider accepted it, not that it was delivered. Without credentials the send is recorded as awaiting credentials and nothing is sent.
+- BBM writes its own email templates per purpose (proposal/BRD, agreement/advance, onboarding, progress, asset reminder/delay, change request, handover, renewal, invoice); none ship with NEXORA.
+- In-app notifications for unassigned leads, due follow-ups, connector failures, overdue client decisions, task deadlines, retainer period ends, renewals, overdue invoices, tool renewals and pending timesheets, generated idempotently (dedupe keys) by `/api/cron/notifications` (Bearer `CRON_SECRET`) or "Check now". Channels per type are configurable; routine email notifications stay off until BBM sets a policy.
+
 ## Pending
 
-- Phases 8–10 as listed above.
+- Phases 9–10 as listed above.
+- Payment gateway webhook (Razorpay or another provider) once BBM chooses one; payments are recorded from bank evidence until then.
+- Approved WhatsApp message templates (for messages outside the 24-hour window) once BBM has them approved in WhatsApp Manager.
+- A scheduler calling `/api/cron/notifications` on the hosted deployment.
 - eSign provider adapter (choice pending with BBM) and storing signed copies and checklist files in private Storage once the hosted project exists.
 - Store generated PDFs in the private `commercial-documents` bucket once a hosted Supabase project exists (no local Storage API); agreements/MOU/SOW from BBM templates in Phase 5.
-- WhatsApp replies (with the Phase 8 approval gate) and media download into private Storage.
+- WhatsApp media download into private Storage.
 - `supabase/seed.sql` with synthetic demo data.
 - SETUP.md (hosted Supabase project, Vercel or other host), ARCHITECTURE.md, ROLE_PERMISSION_MATRIX.md, runbooks.
 
@@ -126,6 +142,9 @@ Last updated: 25 Dec 2026.
 | WhatsApp media download to Storage | Live access token | Not built (metadata stored) |
 | Website form | SUPABASE_SERVICE_ROLE_KEY; WEBSITE_ALLOWED_ORIGINS for browser posts | Ready once deployed |
 | Google Ads lead-form sync | A verified API contract + developer token | Not built; use website form (gclid) or CSV import |
+| Gmail sending | GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GMAIL_REFRESH_TOKEN (scope `gmail.send`, a sensitive scope needing Google's app verification), GMAIL_SENDER | Awaiting credentials; drafts and approvals work |
+| WhatsApp replies | META_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID | Awaiting credentials; approval gate and 24-hour rule enforced |
+| Notification scheduler | CRON_SECRET and a scheduler on the host | Awaiting deployment; "Check now" works |
 
 ## Needs verification on hosted Supabase
 

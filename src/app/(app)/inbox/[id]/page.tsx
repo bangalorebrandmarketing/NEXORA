@@ -6,6 +6,7 @@ import { unwrap } from "@/server/context";
 import { Badge, Card, LinkButton, PageHeader } from "@/components/ui";
 import { ContactControls, MarkReadOnOpen } from "@/components/integrations/inbox-actions";
 import { fmtDateTime } from "@/lib/format";
+import { WhatsAppReplyForm } from "@/components/comms/comms-forms";
 import { telHref } from "@/lib/phone";
 
 export const metadata = { title: "Conversation" };
@@ -26,6 +27,9 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
   const staff = canManage
     ? (unwrap(await ctx.supabase.from("profiles").select("id,full_name").eq("user_type", "staff").eq("status", "active").order("full_name")) as { id: string; full_name: string | null }[])
     : [];
+  const lastInbound = messages.filter((m) => m.direction === "inbound").at(-1)?.sent_at;
+  // eslint-disable-next-line react-hooks/purity -- server component: evaluated once per request
+  const windowOpen = !!lastInbound && Date.now() - Date.parse(lastInbound) < 24 * 3600e3;
   const name = conv.contact.profile_name ?? conv.contact.username ?? conv.contact.phone_e164 ?? "WhatsApp user";
   return (
     <>
@@ -43,9 +47,11 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
               </li>
             ))}
           </ol>
-          <p className="mt-4 border-t border-line pt-3 text-xs text-muted">
-            Replies are not available yet. Outbound WhatsApp messages need human approval and approved templates outside the 24-hour window; that gate arrives with the communications module.
-          </p>
+          <div className="mt-4 border-t border-line pt-3">
+            {conv.contact.opted_out ? <p className="text-xs text-muted">This contact opted out. No messages can be sent.</p>
+              : perms.has("comms.draft") ? <WhatsAppReplyForm conversationId={conv.id} windowOpen={windowOpen} />
+              : <p className="text-xs text-muted">Replies are drafted by staff with messaging rights and approved before sending.</p>}
+          </div>
         </Card>
         <Card>
           <div className="mb-3 flex flex-wrap gap-1">

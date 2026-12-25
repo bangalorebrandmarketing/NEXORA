@@ -10,6 +10,8 @@ import { SmallAction } from "@/components/sales/sales-forms";
 import * as A from "../actions";
 import { costSummary, engagementTasks, listManpower } from "@/server/delivery/delivery";
 import { listServices } from "@/server/sales/sales";
+import { engagementFinance, listInvoices } from "@/server/finance/finance";
+import { InvoiceDraftForm } from "@/components/finance/finance-forms";
 import { DependencyForm, GenerateTasksForm, ManagerForm, TaskEdit, TaskForm, TaskStatusControl } from "@/components/delivery/delivery-forms";
 import { AmendmentForm, CommitmentForm, DelayForm, DeliverableForm, MarkSignedForm, PaymentConditionForm, StaffDecisionForm } from "@/components/engagements/engagement-forms";
 
@@ -31,12 +33,15 @@ export default async function EngagementPage({ params }: { params: Promise<{ id:
   const live = ["active", "paused"].includes(e.status);
   const working = e.status === "active"; // paused work shows, but nothing moves until resumed
   const taskWrite = perms.has("tasks.write");
-  const [{ tasks, deps }, team, cost, services] = await Promise.all([
+  const [{ tasks, deps }, team, cost, services, fin, invoices] = await Promise.all([
     perms.has("tasks.read_all") || taskWrite ? engagementTasks(ctx, e.id) : Promise.resolve({ tasks: [], deps: [] }),
     taskWrite || write ? listManpower(ctx) : Promise.resolve([]),
     costSummary(ctx, e.id),
     write && e.type === "retainer" && perms.has("services.read") ? listServices(ctx) : Promise.resolve([]),
+    engagementFinance(ctx, e.id),
+    perms.has("finance.read") ? listInvoices(ctx, { engagementId: e.id }) : Promise.resolve([]),
   ]);
+  const billedPeriods = new Set(invoices.filter((i) => i.status !== "void").map((i) => i.period_id));
   const people = team.filter((m) => m.status === "active").map((m) => ({ id: m.id, label: m.full_name }));
   const managers = team.filter((m) => m.profile_id && m.status === "active").map((m) => ({ id: m.profile_id as string, label: m.full_name }));
   const taskTitle = new Map(tasks.map((t) => [t.id, t.title]));
@@ -184,6 +189,23 @@ export default async function EngagementPage({ params }: { params: Promise<{ id:
               <ul className="text-xs text-muted">{cost.people.map((p) => <li key={p.name}>{p.name}: {p.hours} h × {p.rate === null ? "rate missing" : fmtMoney(p.rate)}</li>)}</ul>
               {cost.missing_rates.length > 0 && <p className="text-xs text-brand-pink">Cost rate missing for {cost.missing_rates.join(", ")}. Add it in People.</p>}
               <p className="text-xs text-muted">Never shown to clients.</p>
+            </Card>
+          )}
+          {(fin || perms.has("finance.read")) && (
+            <Card className="space-y-2 text-sm" data-testid="engagement-finance">
+              <h2 className="font-display text-base font-semibold">Billing and profitability (restricted)</h2>
+              {fin && <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5">
+                {([["Quoted", fin.quoted], ["Invoiced", fin.invoiced], ["Received", fin.received], ["Outstanding", fin.outstanding], ["Direct expenses", fin.direct_expenses], ["People cost", fin.manpower_cost], ["Contribution", fin.contribution]] as [string, number | null][]).map(([k, v]) => (
+                  <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className={k === "Contribution" ? "font-semibold" : ""}>{v === null ? "—" : fmtMoney(v)}</dd></div>
+                ))}
+              </dl>}
+              {fin && fin.tool_cost_monthly > 0 && <p className="text-xs text-muted">Shared tools add about {fmtMoney(fin.tool_cost_monthly)} a month (not in contribution).</p>}
+              {fin && fin.manpower_rates_missing > 0 && <p className="text-xs text-brand-pink">People cost is incomplete: {fin.manpower_rates_missing} person(s) without a cost rate.</p>}
+              <ul className="space-y-0.5">{invoices.map((i) => <li key={i.id}><Link className="underline" href={`/finance/invoices/${i.id}`}>{i.number ?? "Draft"}</Link> · {humanize(i.status)} · {fmtMoney(i.total)}</li>)}</ul>
+              {perms.has("finance.write") && signedOrLater && (
+                <InvoiceDraftForm engagementId={e.id} periods={e.type === "retainer" ? periods.filter((p) => !billedPeriods.has(p.id)).map((p) => ({ id: p.id, label: `Period ${p.seq}: ${fmtDate(p.start_date)} – ${fmtDate(p.end_date)}` })) : null} />
+              )}
+              <p className="text-xs text-muted">Billing never changes delivery status. Never shown to clients.</p>
             </Card>
           )}
           <Card className="space-y-1 text-sm">

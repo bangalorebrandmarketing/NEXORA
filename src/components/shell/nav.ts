@@ -34,8 +34,20 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    label: "Finance",
+    items: [
+      { href: "/finance", label: "Invoices & payments", permission: "finance.read", mobile: true },
+      { href: "/finance/tools", label: "Tools & subscriptions", permission: "tools.manage" },
+      { href: "/finance/payouts", label: "Contractor payouts", permission: "people.costs" },
+    ],
+  },
+  {
     label: "Messages",
-    items: [{ href: "/inbox", label: "WhatsApp inbox", permission: "messaging.read", mobile: true }],
+    items: [
+      { href: "/communications", label: "Emails & approvals", permission: "comms.draft", mobile: true },
+      { href: "/inbox", label: "WhatsApp inbox", permission: "messaging.read", mobile: true },
+      { href: "/notifications", label: "Notifications", mobile: true },
+    ],
   },
   {
     label: "Settings",
@@ -46,6 +58,8 @@ export const NAV: NavGroup[] = [
       { href: "/settings/services", label: "Services catalogue", permission: "services.read" },
       { href: "/settings/templates", label: "Agreement templates", permission: "templates.manage" },
       { href: "/settings/organisation", label: "Organisation details", permission: "settings.manage" },
+      { href: "/settings/finance", label: "Tax rules", permission: "settings.manage" },
+      { href: "/settings/email-templates", label: "Email templates", permission: "comms.approve" },
       { href: "/settings/integrations", label: "Integrations", permission: "integrations.read" },
       { href: "/settings/audit", label: "Audit log", permission: "audit.read" },
     ],

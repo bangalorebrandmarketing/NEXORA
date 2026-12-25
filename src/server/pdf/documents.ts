@@ -105,3 +105,62 @@ export async function renderAgreementPdf(org: OrgProfile, a: { title: string; nu
   if (a.sha256) doc.paragraph(`Approved text fingerprint (SHA-256): ${a.sha256}`, { size: 7.5, color: MUTED });
   return doc.finish();
 }
+
+export interface InvoicePdfData {
+  number: string | null; status: string; currency: string; issue_date: string | null; due_date: string | null; po_number: string | null;
+  place_of_supply: string | null; payment_terms: string | null; notes: string | null;
+  subtotal: string | number; tax_total: string | number; total: string | number; amount_paid: string | number; credited: string | number; balance: string | number;
+  billing_snapshot: {
+    seller: { brand_name?: string | null; tagline?: string | null; website?: string | null; legal_name: string | null; address: string | null; tax_id_label: string | null; tax_id: string | null; email: string | null; phone: string | null; payment_instructions: string | null };
+    buyer: { legal_name: string | null; billing_address: string | null; gstin: string | null; pan: string | null };
+  } | null;
+  client_name: string;
+  items: { description: string; sac_code: string | null; quantity: string | number; unit_price: string | number; amount: string | number }[];
+  taxes: { name: string; rate: string | number; amount: string | number }[];
+}
+
+/** Tax invoice on the BBM letterhead, printed only from the frozen billing snapshot and stored lines. */
+export async function renderInvoicePdf(org: OrgProfile, i: InvoicePdfData): Promise<Uint8Array> {
+  const issued = i.status !== "draft";
+  const ref = i.number ?? "Draft";
+  const doc = await LetterheadDoc.create(org, `${org.brand_name} × ${i.client_name} · Invoice ${ref}`, {
+    title: `Invoice ${ref} – ${i.client_name}`, watermark: !issued ? "DRAFT" : i.status === "void" ? "VOID" : undefined,
+  });
+  const s = i.billing_snapshot;
+  doc.title(i.taxes.length ? "Tax invoice" : "Invoice", ref);
+  doc.keyValues([
+    ["Invoice no.", ref],
+    ...(i.issue_date ? [["Invoice date", fmtDate(i.issue_date)] as [string, string]] : []),
+    ...(i.due_date ? [["Due date", fmtDate(i.due_date)] as [string, string]] : []),
+    ...(i.po_number ? [["PO number", i.po_number] as [string, string]] : []),
+    ...(i.place_of_supply ? [["Place of supply", i.place_of_supply] as [string, string]] : []),
+  ]);
+  let n = 1;
+  doc.heading(n++, "Billed by");
+  doc.paragraph([s?.seller.legal_name ?? org.legal_name, s?.seller.address ?? org.address,
+    (s?.seller.tax_id ?? org.tax_id) ? `${s?.seller.tax_id_label ?? org.tax_id_label ?? "Tax ID"}: ${s?.seller.tax_id ?? org.tax_id}` : null]
+    .filter(Boolean).join("\n"));
+  doc.heading(n++, "Billed to");
+  doc.paragraph([s?.buyer.legal_name ?? i.client_name, s?.buyer.billing_address, s?.buyer.gstin ? `GSTIN: ${s.buyer.gstin}` : null, s?.buyer.pan ? `PAN: ${s.buyer.pan}` : null]
+    .filter(Boolean).join("\n"));
+  doc.heading(n++, "Services");
+  doc.table(
+    ["Description", "SAC", "Qty", "Rate", "Amount"],
+    i.items.map((it) => [it.description, it.sac_code ?? "", String(Number(it.quantity)), inr(it.unit_price, i.currency), inr(it.amount, i.currency)]),
+    [{ w: 0.46 }, { w: 0.1 }, { w: 0.08, align: "r" }, { w: 0.18, align: "r" }, { w: 0.18, align: "r" }],
+    {
+      totals: [
+        ["Taxable value", inr(i.subtotal, i.currency)],
+        ...i.taxes.map((t) => [`${t.name} (${Number(t.rate)}%)`, inr(t.amount, i.currency)] as [string, string]),
+        ["Total", inr(i.total, i.currency), true],
+        ...(Number(i.credited) > 0 ? [["Credit notes", `- ${inr(i.credited, i.currency)}`] as [string, string]] : []),
+        ...(Number(i.amount_paid) > 0 ? [["Received", `- ${inr(i.amount_paid, i.currency)}`] as [string, string]] : []),
+        ...(issued ? [["Balance due", inr(i.balance, i.currency), true] as [string, string, boolean]] : []),
+      ],
+    },
+  );
+  if (i.payment_terms) { doc.heading(n++, "Payment terms"); doc.paragraph(i.payment_terms); }
+  if (s?.seller.payment_instructions) { doc.heading(n++, "How to pay"); doc.paragraph(s.seller.payment_instructions); }
+  if (i.notes) { doc.heading(n++, "Notes"); doc.paragraph(i.notes); }
+  return doc.finish();
+}
