@@ -63,7 +63,7 @@ describe("engagements", () => {
         expect(await db.fails(`update public.deliverables set original_due_date = '2027-03-01' where id = '${d.id}'`)).toMatch(/original due date/);
       });
       // Make the decision late: review window already passed.
-      await db.q(`update public.deliverables set client_decision_due = current_date - 3 where id = $1`, [d.id]);
+      await db.q(`update public.deliverables set client_decision_due = (now() at time zone 'Asia/Kolkata')::date - 3 where id = $1`, [d.id]);
       await db.as(portal, async () => {
         expect(await db.fails(`select public.client_decide_deliverable('${d.id}', false, '')`)).toMatch(/what should change/);
         await db.q(`select public.client_decide_deliverable($1, true, 'Looks good')`, [d.id]);
