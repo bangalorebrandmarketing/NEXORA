@@ -5,6 +5,9 @@ import type { NextConfig } from "next";
 // See docs/ARCHITECTURE.md ("Rendering") before turning it on.
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // PDF generation reads the Barlow fonts and the BBM mark from disk at runtime.
+  outputFileTracingIncludes: { "/api/sales/**": ["./src/server/pdf/fonts/*.ttf", "./src/server/pdf/bbm-mark.png"] },
+  serverExternalPackages: ["pdf-lib", "@pdf-lib/fontkit"],
   turbopack: {
     rules: {
       "*.css": {

@@ -7,6 +7,7 @@ import { AppError } from "@/lib/result";
 import { OUTCOME_LABELS, QUALIFICATION_CRITERIA, STATUS_LABELS, type CallOutcome } from "@/server/crm/schemas";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { fmtDateTime, humanize } from "@/lib/format";
+import { NewOpportunityForm } from "@/components/sales/sales-forms";
 import { AssignControl, CallButton, EditLeadForm, FollowupForm, FollowupRowActions, NoteForm, QualificationForm, StatusControl } from "@/components/crm/lead-actions";
 
 export const metadata = { title: "Lead" };
@@ -27,6 +28,9 @@ export default async function LeadDetail({ params }: { params: Promise<{ id: str
   const people = unwrap(await ctx.supabase.from("profiles").select("id,full_name,email").eq("user_type", "staff").eq("status", "active").order("full_name")) as { id: string; full_name: string; email: string }[];
   const nameOf = (uid: string | null) => (uid ? people.find((p) => p.id === uid)?.full_name || "Team member" : "—");
   const qualified = Boolean(lead.qualified_at);
+  const opportunities = qualified && perms.has("sales.read")
+    ? (unwrap(await ctx.supabase.from("opportunities").select("id,title,stage").eq("lead_id", lead.id).order("created_at")) as { id: string; title: string; stage: string }[])
+    : [];
   const title = lead.contact_name || lead.company_name || lead.phone_e164 || lead.email || "Lead";
   const mailto = lead.email
     ? `mailto:${lead.email}?subject=${encodeURIComponent("Bangalore Brand Marketing: your enquiry")}&body=${encodeURIComponent(`Hi ${lead.contact_name ?? ""},\n\n`)}`
@@ -130,7 +134,11 @@ export default async function LeadDetail({ params }: { params: Promise<{ id: str
           <Card>
             <h2 className="mb-2 font-display text-lg font-semibold">Qualification</h2>
             {qualified ? (
-              <Alert tone="success">Qualified on {fmtDateTime(lead.qualified_at)} by {nameOf(lead.qualified_by)}.</Alert>
+              <div className="space-y-3">
+                <Alert tone="success">Qualified on {fmtDateTime(lead.qualified_at)} by {nameOf(lead.qualified_by)}.</Alert>
+                {opportunities.map((o) => <p key={o.id} className="text-sm">Opportunity: <Link className="underline" href={`/sales/${o.id}`}>{o.title}</Link> ({o.stage})</p>)}
+                {perms.has("sales.write") && opportunities.length === 0 && <NewOpportunityForm leadId={lead.id} defaultTitle={`${lead.company_name ?? lead.contact_name ?? "New client"} engagement`} />}
+              </div>
             ) : perms.has("leads.qualify") && !["archived", "converted"].includes(lead.status) && !lead.merged_into_id ? (
               <QualificationForm leadId={lead.id} />
             ) : (

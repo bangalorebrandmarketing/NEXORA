@@ -40,8 +40,12 @@ export const Label = ({ className, ...p }: LabelHTMLAttributes<HTMLLabelElement>
 export function Field({ label, error, hint, children, htmlFor }: { label: string; error?: string[]; hint?: string; children: ReactNode; htmlFor?: string }) {
   return (
     <div>
-      <Label htmlFor={htmlFor}>{label}</Label>
-      {children}
+      {htmlFor ? (
+        <><Label htmlFor={htmlFor}>{label}</Label>{children}</>
+      ) : (
+        // Without an explicit id, wrap the control so the label is still programmatically associated.
+        <label className="block"><span className="mb-1 block text-sm font-medium text-ink">{label}</span>{children}</label>
+      )}
       {hint && !error?.length && <p className="mt-1 text-xs text-muted">{hint}</p>}
       {error?.length ? <p className="mt-1 text-xs text-brand-pink" role="alert">{error.join(" ")}</p> : null}
     </div>

@@ -13,7 +13,7 @@ Last updated: 25 Dec 2026.
 | 1 | Foundation: auth, roles, permissions, RLS, audit, users, settings | Done | DB, integration, e2e |
 | 2 | CRM: leads, calls, follow-ups, human qualification, import, duplicates, merge | Done | Unit, DB, integration, e2e |
 | 3 | Integrations: Meta, WhatsApp, website forms, Google | Done in test mode; awaiting credentials (Google Ads sync not built, see below) | Unit, DB, integration, e2e |
-| 4 | Sales: opportunities, BRD, quotes, document generation | Not started (opportunity table exists) | |
+| 4 | Sales: opportunities, discovery, research, BRD, services catalogue, quotations, letterhead PDFs | Done (PDFs generated on request; stored copies wait for hosted Storage) | Unit, DB, e2e |
 | 5 | Onboarding and eSign | Not started | |
 | 6 | Engagements: one-time projects and retainers (monthly cycles) | Not started | |
 | 7 | Delivery and manpower: tasks, timesheets, internal cost | Not started | |
@@ -28,9 +28,9 @@ Last updated: 25 Dec 2026.
 | Unit (`npm run test:unit`) | Pass |
 | Database / RLS (`npm run test:db`) | Pass |
 | Integration through PostgREST (`npm run test:integration`) | Pass |
-| Vitest total | 7 files, 65 tests passed |
-| End-to-end, Chromium (`npm run test:e2e`) | 10 of 10 passed (desktop + mobile viewport) |
-| `npm run build` | Pass (25 routes) |
+| Vitest total | 9 files, 73 tests passed |
+| End-to-end, Chromium (`npm run test:e2e`) | 11 of 11 passed (desktop + mobile viewport) |
+| `npm run build` | Pass (33 routes) |
 | `npm run lint`, `npm run typecheck` | Clean |
 
 ## Completed
@@ -62,16 +62,28 @@ Last updated: 25 Dec 2026.
 - Integrations page: state per provider, missing env var names, endpoint URLs, last verified/event/error, live Test connection (read-only Graph call), test events that never write leads, enable/disable.
 - Health fields (verified, last event, errors) can only be written by the server, enforced by a DB trigger.
 
+**Phase 4 – Sales and documents**
+- Opportunities open only from a qualified lead ("Open opportunity" on the lead page), with stages and a required reason for lost.
+- Discovery meetings (time, attendees, Meet link pasted by hand, notes, questions, actions, recording consent).
+- Research with findings labelled **verified** (needs a source link or note, DB-enforced) or **hypothesis**; AI findings can only be hypotheses.
+- BRD versions: one open draft per opportunity, submit needs objectives, scope and a deliverable, approve/reject by `brd.approve` only (audited). Approved, rejected and superseded versions are immutable; changes create a new version copied from the last.
+- Services catalogue with pricing model, list price, deliverables and task template (task | role | hours). Internal role rates, floor prices and direct costs are visible to `pricing.internal` only.
+- Quotations need an approved BRD; lines from the catalogue or custom, complimentary lines at zero but still costed internally, discounts, optional tax label and % entered by a person (no tax is assumed). Totals are computed in the database.
+- Internal cost panel (hours × role rate + direct + vendor) and contribution shown only to `pricing.internal`. Approval by `quotes.approve`; below floor or below break-even needs an admin and a reason. Number `BBM-Q-YYYY-NNNN` assigned on approval.
+- After approval: mark sent (the user shares the PDF; NEXORA sends nothing), record client acceptance with evidence. Acceptance freezes a snapshot and supersedes other open versions; accepted quotes cannot be edited or re-versioned (change request in a later phase).
+- Quotation and BRD PDFs on the BBM letterhead (Barlow fonts, mark, gradient rule, page X of Y, DRAFT watermark until approved). Accepted quotes print from the frozen snapshot. Letterhead details come from Settings → Organisation details; no address is printed until one is entered.
+
 ## Pending
 
-- Phases 4–10 as listed above.
+- Phases 5–10 as listed above.
+- Store generated PDFs in the private `commercial-documents` bucket once a hosted Supabase project exists (no local Storage API); agreements/MOU/SOW from BBM templates in Phase 5.
 - WhatsApp replies (with the Phase 8 approval gate) and media download into private Storage.
 - `supabase/seed.sql` with synthetic demo data.
 - SETUP.md (hosted Supabase project, Vercel or other host), ARCHITECTURE.md, ROLE_PERMISSION_MATRIX.md, runbooks.
 
 ## Blocked
 
-- **Push to GitHub.** `bangalorebrandmarketing/NEXORA` is reachable read-only from this workspace; the connected account has no write access. Work is committed locally on `main` and will be pushed once write access is granted.
+- Nothing blocked. Code is pushed to branch `nexora-build` with draft PR #1. The Claude GitHub App is not installed on the organisation, so CI and review events are checked by hand.
 
 ## Credential-dependent (built in test mode, never shown as live)
 
@@ -93,3 +105,4 @@ Last updated: 25 Dec 2026.
 - Next.js 16 `proxy.ts` (replaces middleware) handles session refresh and request IDs.
 - Components are hand-written in the BBM palette (shadcn registry is not reachable from the build environment).
 - Times are shown in IST.
+- The repository README on `main` was kept as written. Where it differs from the specification (demo data, dark theme), the specification is followed: no mock data, BBM ivory palette.

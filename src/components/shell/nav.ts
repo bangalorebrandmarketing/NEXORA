@@ -15,6 +15,10 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    label: "Sales",
+    items: [{ href: "/sales", label: "Opportunities", permission: "sales.read", mobile: true }],
+  },
+  {
     label: "Messages",
     items: [{ href: "/inbox", label: "WhatsApp inbox", permission: "messaging.read", mobile: true }],
   },
@@ -24,6 +28,8 @@ export const NAV: NavGroup[] = [
       { href: "/settings/users", label: "Users & invitations", permission: "users.read" },
       { href: "/settings/roles", label: "Roles & permissions", permission: "users.read" },
       { href: "/settings/lead-sources", label: "Lead sources", permission: "settings.manage" },
+      { href: "/settings/services", label: "Services catalogue", permission: "services.read" },
+      { href: "/settings/organisation", label: "Organisation details", permission: "settings.manage" },
       { href: "/settings/integrations", label: "Integrations", permission: "integrations.read" },
       { href: "/settings/audit", label: "Audit log", permission: "audit.read" },
     ],

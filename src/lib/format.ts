@@ -13,3 +13,5 @@ export function fromLocalInput(v: string) {
   return v ? new Date(`${v}:00+05:30`).toISOString() : "";
 }
 export const humanize = (s: string) => s.replace(/_/g, " ");
+export const fmtMoney = (v: string | number | null | undefined, currency = "INR") =>
+  v === null || v === undefined || v === "" ? "—" : `${currency} ${Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
