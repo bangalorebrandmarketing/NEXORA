@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "in.bangalorebrandmarketing.nexora",
+      "sha256_cert_fingerprints": ["C5:63:1B:AB:95:06:6E:5D:44:0E:FE:36:3B:05:F4:83:F9:CA:EA:B4:84:2A:EF:FF:57:D8:97:A4:B6:84:DD:9A"]
+    }
+  }
+]

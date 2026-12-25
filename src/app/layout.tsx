@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "NEXORA", statusBarStyle: "default" },
   formatDetection: { telephone: false },
 };
-export const viewport: Viewport = { themeColor: "#1a1118", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#1a1118", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
