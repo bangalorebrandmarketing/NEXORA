@@ -1,0 +1,1 @@
+export const draftTone = (s: string) => (s === "sent" ? "good" : s === "failed" ? "bad" : s === "approved" ? "info" : s === "pending_approval" ? "warn" : "neutral") as "good" | "bad" | "info" | "warn" | "neutral";

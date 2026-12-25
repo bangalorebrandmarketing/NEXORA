@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+/* BBM palette (from the BBM website, see project notes). */
+@theme {
+  --color-ivory: #fcf8f6;
+  --color-blush: #f6eee9;
+  --color-ink: #1a1118;
+  --color-brand-orange: #df6112;
+  --color-brand-pink: #d31756;
+  --color-muted: #6f6670;
+  --color-line: #e7dfdb;
+  --font-sans: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-barlow-condensed), var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--color-ivory);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+:focus-visible { outline: 2px solid var(--color-brand-orange); outline-offset: 2px; }
+dialog::backdrop { background: rgb(26 17 24 / 0.45); }
