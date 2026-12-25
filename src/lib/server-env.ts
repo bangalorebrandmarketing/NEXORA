@@ -44,8 +44,23 @@ const schema = z.object({
 export type ServerEnv = z.infer<typeof schema>;
 let cached: ServerEnv | undefined;
 export function serverEnv(): ServerEnv {
-  cached ??= schema.parse(blankToUndefined(process.env));
+  cached ??= parseTolerant();
   return cached;
+}
+
+// A mistyped optional setting (e.g. a CRON_SECRET that is too short) must not take down sign-in and
+// every page: it is treated as unset, so its feature shows "awaiting credentials", and its name is
+// logged (never its value). /setup-required lists such settings.
+function parseTolerant(): ServerEnv {
+  const env: Record<string, string | undefined> = blankToUndefined(process.env);
+  for (let i = 0; i < 5; i++) {
+    const r = schema.safeParse(env);
+    if (r.success) return r.data;
+    const bad = [...new Set(r.error.issues.map((x) => String(x.path[0])))];
+    console.error(JSON.stringify({ level: "error", msg: "invalid_env_ignored", keys: bad }));
+    bad.forEach((k) => delete env[k]);
+  }
+  return schema.parse(env);
 }
 
 /**
