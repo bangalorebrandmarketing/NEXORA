@@ -5,8 +5,9 @@ import type { NextConfig } from "next";
 // See docs/ARCHITECTURE.md ("Rendering") before turning it on. The per-request CSP nonce also needs dynamic rendering.
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  // PDF generation reads the Barlow fonts and the BBM mark from disk at runtime.
-  outputFileTracingIncludes: { "/api/sales/**": ["./src/server/pdf/fonts/*.ttf", "./src/server/pdf/bbm-mark.png"] },
+  // PDF generation (quotations, estimates, organisation preview) reads the Barlow fonts and the BBM mark from disk at runtime,
+  // so every server route bundle includes them (serverless hosts such as Netlify or Vercel ship only traced files).
+  outputFileTracingIncludes: { "/**": ["./src/server/pdf/fonts/*.ttf", "./src/server/pdf/bbm-mark.png"] },
   serverExternalPackages: ["pdf-lib", "@pdf-lib/fontkit"],
   turbopack: {
     rules: {

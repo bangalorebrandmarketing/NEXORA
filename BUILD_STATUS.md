@@ -190,3 +190,9 @@ Last updated: 25 Dec 2026.
 - Components are hand-written in the BBM palette (shadcn registry is not reachable from the build environment).
 - Times are shown in IST.
 - The repository README on `main` was kept as written. Where it differs from the specification (demo data, dark theme), the specification is followed: no mock data, BBM ivory palette.
+
+## Hosting: Netlify (25 Dec 2026)
+
+- `netlify.toml` (build command, Node 22) and `netlify/functions/cron-notifications.mjs` (hourly Scheduled Function for the notification job).
+- Fixed: PDF fonts and the BBM mark were bundled only for `/api/sales/**`; estimate PDFs would have failed on any serverless host. Now traced for every route (checked in the build's trace files).
+- DEPLOYMENT.md has the Netlify steps. Not deployed: needs BBM's Netlify account and the Supabase project.

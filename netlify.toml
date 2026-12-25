@@ -1,0 +1,8 @@
+# Netlify builds NEXORA with its OpenNext Next.js adapter (detected automatically; do not pin it).
+# Set every variable from .env.example in Site configuration > Environment variables, never here.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"

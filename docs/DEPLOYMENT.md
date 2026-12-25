@@ -15,7 +15,17 @@ Three environments: **local** (tests, no Docker; see [TESTING.md](TESTING.md)), 
 
 ## 2. Application host
 
-Any Node 22+ host that runs `next build` / `next start` works (Vercel, a VPS, or a container). Set the variables from `.env.example` in the host's secret store, never in the repository. Required to start: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_BASE_URL`, `APP_ENV`. Everything else is optional and shows as "awaiting credentials" until set.
+Any Node 22+ host that runs `next build` / `next start` works (Netlify, Vercel, a VPS, or a container). Set the variables from `.env.example` in the host's secret store, never in the repository. Required to start: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_BASE_URL`, `APP_ENV`. Everything else is optional and shows as "awaiting credentials" until set.
+
+### Netlify
+
+NEXORA deploys to Netlify as is (checked against Netlify's Next.js docs, Dec 2026: App Router, server actions, route handlers and `proxy.ts` are supported through its OpenNext adapter).
+
+1. Add new site > Import from Git > `bangalorebrandmarketing/NEXORA`, branch `main` once the build PR is merged. `netlify.toml` sets the build command and Node 22.
+2. Site configuration > Environment variables: add the variables above. Mark `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET` and every provider secret as secret values, scoped to Functions only. Set `APP_BASE_URL` to the final address (the `*.netlify.app` one until the custom domain is live), then redeploy.
+3. Scheduled job: `netlify/functions/cron-notifications.mjs` is a Netlify Scheduled Function that calls the job hourly with `CRON_SECRET`; nothing else to set up.
+4. Domain: Domain management > add the custom domain (for example `app.bangalorebrandmarketing.in`) and point its DNS as Netlify shows. Then update `APP_BASE_URL`, the Supabase Site URL and redirect list, and the webhook URLs registered with Meta.
+5. Limits to know: Netlify synchronous functions stop after about 60 seconds, which covers every NEXORA request; Netlify Forms are not used.
 
 Serve only over HTTPS. The app sends HSTS, a nonce-based CSP, `X-Frame-Options: DENY` and `nosniff`.
 
