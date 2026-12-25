@@ -20,7 +20,10 @@ export const NAV: NavGroup[] = [
   },
   {
     label: "Clients",
-    items: [{ href: "/clients", label: "Clients & onboarding", permission: "clients.read_assigned", mobile: true }],
+    items: [
+      { href: "/clients", label: "Clients & onboarding", permission: "clients.read_assigned", mobile: true },
+      { href: "/engagements", label: "Engagements", permission: "engagements.read", mobile: true },
+    ],
   },
   {
     label: "Messages",

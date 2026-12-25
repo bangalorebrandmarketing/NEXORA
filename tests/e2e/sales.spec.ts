@@ -17,8 +17,8 @@ async function session(browser: Browser, email: string) {
   return page;
 }
 
-test("sales to signed agreement: catalogue, discovery, research, BRD, quotation, PDF, client, onboarding, MOU, signature", async ({ browser }) => {
-  test.setTimeout(240_000);
+test("sales to active retainer: catalogue, discovery, research, BRD, quotation, PDF, client, onboarding, MOU, signature, engagement", async ({ browser }) => {
+  test.setTimeout(300_000);
   const owner = await session(browser, "owner@bbm.test");
   const bd = await session(browser, "bd@bbm.test");
 
@@ -166,6 +166,7 @@ test("sales to signed agreement: catalogue, discovery, research, BRD, quotation,
   // BD converts the accepted quotation into a client and starts onboarding.
   await bd.getByRole("button", { name: "Convert to client" }).click();
   await bd.waitForURL(/\/clients\/[0-9a-f-]{36}$/);
+  const clientUrl = bd.url();
   await bd.getByRole("button", { name: "Generate onboarding checklist" }).click();
   await expect(bd.getByText(/set the client's entity type/i)).toBeVisible();
   await bd.getByLabel("Legal name").fill(`Kavya Jewels Private Limited ${stamp}`);
@@ -213,6 +214,57 @@ test("sales to signed agreement: catalogue, discovery, research, BRD, quotation,
   await owner.getByRole("button", { name: "Record as signed" }).click();
   await expect(owner.getByText("signed", { exact: true }).first()).toBeVisible();
   await owner.screenshot({ path: "test-results/agreement-signed.png", fullPage: true });
+
+  // Retainer engagement from the signed MOU: commitments, review, payment condition, generated periods.
+  await owner.goto(clientUrl);
+  await owner.getByText("New engagement").click();
+  await owner.getByLabel("Engagement title").fill(`Kavya social retainer ${stamp}`);
+  await owner.getByLabel("Start date").fill("2027-01-01");
+  await owner.getByLabel("Contract end date").fill("2027-03-31");
+  await owner.getByLabel("Payment condition before start").fill("Advance for month one before start");
+  await owner.getByRole("button", { name: "Create engagement draft" }).click();
+  await expect(owner.getByText(/unused-deliverable policy written in the agreement/)).toBeVisible();
+  await owner.getByLabel("Unused deliverables policy").selectOption("expire");
+  await owner.getByRole("button", { name: "Create engagement draft" }).click();
+  await owner.waitForURL(/\/engagements\/[0-9a-f-]{36}$/);
+  const engagementUrl = owner.url();
+  await owner.getByLabel("Deliverable", { exact: true }).fill("Social post");
+  await owner.getByLabel("Quantity per period").fill("3");
+  await owner.getByRole("button", { name: "Add commitment" }).click();
+  await expect(owner.getByText("3 × Social post")).toBeVisible();
+  await owner.getByRole("button", { name: "Send to commercial review" }).click();
+  await owner.getByRole("button", { name: "Mark engagement signed" }).click();
+  await expect(owner.getByLabel("How the condition was met")).toBeVisible();
+  await owner.getByLabel("How the condition was met").fill("UTR 4471 advance received 28 Dec");
+  await owner.getByRole("button", { name: "Confirm payment condition" }).click();
+  await owner.getByRole("button", { name: "Activate and create periods" }).click();
+  await expect(owner.getByTestId("period-3")).toBeVisible();
+  const p1 = owner.getByTestId("period-1");
+  await expect(p1.getByTestId("deliverable")).toHaveCount(3);
+
+  // Deliverable workflow; the client's decision is recorded with how it was given.
+  const post = p1.getByTestId("deliverable").filter({ hasText: "Social post 1/3" });
+  for (const step of ["Start production", "Send to internal QA", "QA passed", "Send to client for review"]) {
+    await post.getByRole("button", { name: step }).click();
+    await expect(post.getByRole("button", { name: step })).toHaveCount(0);
+  }
+  await post.getByLabel("Client decision").fill("Approved by Kavya on WhatsApp call, 6 Jan");
+  await post.getByRole("button", { name: "Client approved" }).click();
+  await expect(post.getByText("approved", { exact: true })).toBeVisible();
+  await post.getByRole("button", { name: "Mark delivered" }).click();
+  await expect(p1.getByText("1/3 delivered")).toBeVisible();
+
+  // BD can read but not amend; the owner pauses through an authorised amendment.
+  await bd.goto(engagementUrl);
+  await expect(bd.getByText("Period 1:", { exact: false })).toBeVisible();
+  await expect(bd.getByRole("button", { name: "Record authorised amendment" })).toHaveCount(0);
+  await owner.getByLabel("Effective date").fill("2027-02-01");
+  await owner.getByLabel("Reason", { exact: true }).fill("Client asked to pause during store renovation");
+  await owner.getByRole("button", { name: "Record authorised amendment" }).click();
+  await expect(owner.getByText("Amendment history")).toBeVisible();
+  await expect(owner.getByText("paused", { exact: true }).first()).toBeVisible();
+  await expect(owner.getByRole("button", { name: "Start production" })).toHaveCount(0);
+  await owner.screenshot({ path: "test-results/engagement.png", fullPage: true });
 
   await owner.context().close();
   await bd.context().close();

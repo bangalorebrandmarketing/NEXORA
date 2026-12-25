@@ -5,7 +5,9 @@ import { getClient, listTemplates } from "@/server/clients/clients";
 import { TEMPLATE_LABELS } from "@/server/clients/schemas";
 import { AppError } from "@/lib/result";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
-import { fmtDate, fmtDateTime } from "@/lib/format";
+import { fmtDate, fmtDateTime, humanize } from "@/lib/format";
+import { listEngagements } from "@/server/engagements/engagements";
+import { NewEngagementForm } from "@/components/engagements/engagement-forms";
 import { ClientProfileForm, CompleteChecklistButton, ContactForm, GenerateChecklistButton, ItemAnswer, ItemReview, NewAgreementForm } from "@/components/clients/client-forms";
 
 export const metadata = { title: "Client" };
@@ -22,6 +24,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const canEdit = perms.has("clients.write") || perms.has("onboarding.manage");
   const onboard = perms.has("onboarding.manage");
   const templates = perms.has("agreements.write") ? (await listTemplates(ctx)).filter((t) => t.status === "active") : [];
+  const engagements = perms.has("engagements.read") ? await listEngagements(ctx, client.id) : [];
   const path = `/clients/${client.id}`;
   const done = items.filter((i) => ["verified", "not_applicable"].includes(i.status)).length;
 
@@ -72,6 +75,20 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             {perms.has("agreements.write") && (templates.length ? <NewAgreementForm clientId={client.id} templates={templates.map((t) => ({ id: t.id, label: `${TEMPLATE_LABELS[t.kind as keyof typeof TEMPLATE_LABELS]}: ${t.name} v${t.version}` }))} />
               : <Alert tone="info">No active agreement template yet. An admin adds BBM’s approved wording in Settings → Agreement templates.</Alert>)}
           </Card>
+          {perms.has("engagements.read") && (
+            <Card className="space-y-3">
+              <h2 className="font-display text-lg font-semibold">Engagements</h2>
+              <ul className="space-y-1 text-sm">
+                {engagements.map((g) => <li key={g.id} className="flex flex-wrap items-center gap-2"><Link className="font-medium underline" href={`/engagements/${g.id}`}>{g.title}</Link><Badge>{g.type === "retainer" ? "retainer" : "one-time"}</Badge><Badge tone={g.status === "active" ? "good" : "info"}>{humanize(g.status)}</Badge></li>)}
+                {engagements.length === 0 && <li className="text-muted">No engagements yet.</li>}
+              </ul>
+              {perms.has("engagements.write") && (
+                <details className="rounded-md border border-line p-3"><summary className="cursor-pointer text-sm font-medium">New engagement</summary>
+                  <div className="mt-3"><NewEngagementForm clientId={client.id} quotationId={client.source_quotation_id} defaultTitle={`${client.display_name} engagement`} /></div>
+                </details>
+              )}
+            </Card>
+          )}
         </div>
         <div className="space-y-4">
           <Card className="space-y-2">

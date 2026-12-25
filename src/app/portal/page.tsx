@@ -6,6 +6,8 @@ import { portalChecklist } from "@/server/clients/clients";
 import { Badge, Card, Empty } from "@/components/ui";
 import { fmtDate } from "@/lib/format";
 import { ItemAnswer } from "@/components/clients/client-forms";
+import { portalReviews } from "@/server/engagements/engagements";
+import { PortalDecisionForm } from "@/components/engagements/engagement-forms";
 
 export const metadata = { title: "Client portal" };
 
@@ -16,9 +18,10 @@ export default async function Portal() {
   if (!ctx) redirect("/login");
   if (ctx.user.userType !== "client") redirect("/");
   const client = unwrap(await ctx.supabase.from("clients").select("display_name").eq("id", ctx.user.clientId!).maybeSingle()) as { display_name: string } | null;
-  const [docs, checklist] = await Promise.all([
+  const [docs, checklist, reviews] = await Promise.all([
     ctx.supabase.from("documents").select("id,title,category,current_version_no,updated_at").order("updated_at", { ascending: false }).then(unwrap) as Promise<{ id: string; title: string; category: string; current_version_no: number; updated_at: string }[]>,
     portalChecklist(ctx),
+    portalReviews(ctx),
   ]);
   return (
     <main className="mx-auto max-w-3xl space-y-4 px-4 py-8">
@@ -26,6 +29,18 @@ export default async function Portal() {
         <div><p className="font-display text-2xl font-extrabold">NEXORA</p><p className="text-sm text-muted">{client?.display_name}</p></div>
         <form action={signOut}><button className="text-sm underline">Sign out</button></form>
       </div>
+      {reviews.length > 0 && (
+        <Card className="space-y-3">
+          <h1 className="font-display text-lg font-semibold">Waiting for your approval</h1>
+          <ul className="space-y-3">{reviews.map((r) => (
+            <li key={r.id} className="rounded-md border border-line p-3">
+              <div className="font-medium">{r.title}</div>
+              <p className="text-xs text-muted">{r.engagements?.title}{r.client_decision_due && ` · please decide by ${fmtDate(r.client_decision_due)}`}</p>
+              <div className="mt-2"><PortalDecisionForm id={r.id} /></div>
+            </li>
+          ))}</ul>
+        </Card>
+      )}
       {checklist && (
         <Card className="space-y-3">
           <h1 className="font-display text-lg font-semibold">Onboarding: what we need from you</h1>

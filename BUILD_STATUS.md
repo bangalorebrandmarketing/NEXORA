@@ -15,7 +15,7 @@ Last updated: 25 Dec 2026.
 | 3 | Integrations: Meta, WhatsApp, website forms, Google | Done in test mode; awaiting credentials (Google Ads sync not built, see below) | Unit, DB, integration, e2e |
 | 4 | Sales: opportunities, discovery, research, BRD, services catalogue, quotations, letterhead PDFs | Done (PDFs generated on request; stored copies wait for hosted Storage) | Unit, DB, e2e |
 | 5 | Clients, onboarding, agreements and signatures | Done with manual signing (eSign provider not chosen yet; file uploads wait for hosted Storage) | Unit, DB, e2e |
-| 6 | Engagements: one-time projects and retainers (monthly cycles) | Not started | |
+| 6 | Engagements: one-time projects and retainers (monthly cycles) | Done (delivery tasks and timesheets come in Phase 7; invoices in Phase 8) | DB, e2e |
 | 7 | Delivery and manpower: tasks, timesheets, internal cost | Not started | |
 | 8 | Finance and communications: invoices, payments, approved email | Not started | |
 | 9 | AI assistant (human-approved only) and mobile PWA polish | Not started | |
@@ -28,9 +28,9 @@ Last updated: 25 Dec 2026.
 | Unit (`npm run test:unit`) | Pass |
 | Database / RLS (`npm run test:db`) | Pass |
 | Integration through PostgREST (`npm run test:integration`) | Pass |
-| Vitest total | 11 files, 78 tests passed |
+| Vitest total | 12 files, 82 tests passed |
 | End-to-end, Chromium (`npm run test:e2e`) | 11 of 11 passed (desktop + mobile viewport) |
-| `npm run build` | Pass (38 routes) |
+| `npm run build` | Pass (40 routes) |
 | `npm run lint`, `npm run typecheck` | Clean |
 
 ## Completed
@@ -81,9 +81,21 @@ Last updated: 25 Dec 2026.
 - Agreements: generated from the accepted quotation snapshot, edited only as drafts, approved by `agreements.approve` with a SHA-256 fingerprint of the approved text and a `BBM-A-YYYY-NNNN` number; then locked. PDF on the letterhead.
 - Signatures (manual provider): request a signer, then an admin records signed / declined / cancelled with evidence. The request is tied to the approved text fingerprint; a signed agreement cannot change.
 
+**Phase 6 – Engagements**
+- An engagement belongs to a client and moves Draft → Commercial review → Sent → Signed → Payment condition met → Active, then Paused / Completed / Terminated / Expired. "Signed" needs a signed agreement of the same client; "Active" needs a person to confirm the agreed payment condition with evidence. Terms lock once the engagement is sent.
+- One-time projects: scope, exclusions, acceptance criteria, payment condition, and an original due date that never changes; a revised date comes only from an accepted delay or an amendment.
+- Retainers: period frequency (monthly, quarterly or custom days), per-period commitments (e.g. 12 social posts, 1 report five days after period end) with client review days. Activation generates every period in the contract term and each period's deliverables with target dates.
+- The unused-deliverables policy is required for every retainer (expire, carry forward, or approver decides); there is no default. Closing a period applies it; under "approver decides" a period cannot close until each unfinished item is expired or carried forward by `engagements.approve`.
+- Deliverable workflow: Planned → Production → Internal QA → Submitted → Awaiting client → Revision / Approved → Publishing → Delivered → Closed, enforced in the database. Only the client (portal) or staff recording the client's decision with a note can approve or ask for changes.
+- A decision after the review window creates a delay record with a proposed new date; the contract and the original date are not touched. Accepting a delay (by `engagements.approve`) sets the revised date. Staff can also record delays for late inputs, vendors or internal reasons.
+- Pause, resume, end-date change, renewal and termination happen only through an authorised amendment with a reason (immutable, audited). Renewal adds the new periods. While paused, work buttons are hidden.
+- Print deliverables get long-lead production stages (brief to vendor production and delivery).
+- Client portal shows items waiting for the client's approval with the decision date.
+- Billing stays separate from delivery: nothing in engagements changes invoices or payments.
+
 ## Pending
 
-- Phases 6–10 as listed above.
+- Phases 7–10 as listed above.
 - eSign provider adapter (choice pending with BBM) and storing signed copies and checklist files in private Storage once the hosted project exists.
 - Store generated PDFs in the private `commercial-documents` bucket once a hosted Supabase project exists (no local Storage API); agreements/MOU/SOW from BBM templates in Phase 5.
 - WhatsApp replies (with the Phase 8 approval gate) and media download into private Storage.
