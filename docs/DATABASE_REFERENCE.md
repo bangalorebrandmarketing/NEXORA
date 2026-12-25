@@ -96,6 +96,13 @@ Every table has row-level security (enforced by tests/db/security.test.ts). Immu
 | engagement_amendments | ✓ | 1 | SELECT | ✓ |  |
 | engagement_commitments | ✓ | 2 | ALL, SELECT |  |  |
 | engagements | ✓ | 3 | INSERT, SELECT, UPDATE |  | ✓ |
+| estimate_counters | ✓ | 0 |  |  |  |
+| estimate_lines | ✓ | 3 | DELETE, INSERT, SELECT |  |  |
+| estimates | ✓ | 3 | INSERT, SELECT, UPDATE |  | ✓ |
+| estimator_addons | ✓ | 2 | ALL, SELECT |  | ✓ |
+| estimator_drivers | ✓ | 2 | ALL, SELECT |  | ✓ |
+| estimator_services | ✓ | 2 | ALL, SELECT |  | ✓ |
+| estimator_settings | ✓ | 2 | SELECT, UPDATE |  | ✓ |
 | expenses | ✓ | 2 | ALL, SELECT |  | ✓ |
 | followups | ✓ | 3 | INSERT, SELECT, UPDATE |  |  |
 | integration_connections | ✓ | 2 | SELECT, UPDATE |  | ✓ |
@@ -178,6 +185,7 @@ SECURITY DEFINER functions check permissions themselves and pin `search_path`. A
 | `close_retainer_period` | p_period_id uuid | jsonb | ✓ | see body |
 | `confirm_payment_condition` | p_id uuid, p_evidence text | void | ✓ | engagements.approve, finance.write |
 | `convert_to_client` | p_quotation_id uuid | uuid | ✓ | see body |
+| `copy_estimate_to_quotation` | p_estimate uuid, p_quote uuid | integer | ✓ | sales.write |
 | `create_invoice_draft` | p_engagement uuid, p_period uuid | uuid | ✓ | finance.write |
 | `decide_brd` | p_brd_id uuid, p_approve boolean, p_reason text | void | ✓ | brd.approve |
 | `decide_delay` | p_id uuid, p_accept boolean | void | ✓ | engagements.approve |
@@ -209,6 +217,7 @@ SECURITY DEFINER functions check permissions themselves and pin `search_path`. A
 | `request_signature` | p_agreement_id uuid, p_signer_name text, p_signer_email text, p_designation text | uuid | ✓ | agreements.write |
 | `resolve_unused_deliverable` | p_id uuid, p_action text | void | ✓ | engagements.approve |
 | `revoke_user_sessions` | p_user_id uuid | integer | ✓ | users.manage |
+| `save_estimate_lines` | p_estimate uuid, p_lines jsonb, p_adjustment numeric | void |  | see body |
 | `submit_draft` | p_id uuid | void | ✓ | comms.approve, comms.draft |
 | `submit_qualification_review` | p_lead_id uuid, p_decision text, p_criteria jsonb, p_reason text, p_criteria_notes jsonb | qualification_reviews | ✓ | leads.qualify |
 | `submit_quotation` | p_id uuid | void | ✓ | see body |

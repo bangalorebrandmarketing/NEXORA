@@ -164,3 +164,64 @@ export async function renderInvoicePdf(org: OrgProfile, i: InvoicePdfData): Prom
   if (i.notes) { doc.heading(n++, "Notes"); doc.paragraph(i.notes); }
   return doc.finish();
 }
+
+export interface EstimatePdfData {
+  number: string; title: string; prepared_for: string; created_at: string; valid_until: string | null; notes: string | null; status: string;
+  tax_label: string | null; tax_percent: string | number | null; adjustment: string | number;
+  one_time_hours: string | number; one_time_subtotal: string | number; one_time_tax: string | number; one_time_total: string | number;
+  monthly_hours: string | number; monthly_subtotal: string | number; monthly_tax: string | number; monthly_total: string | number;
+  lines: { block_id: string; block_title: string; label: string; unit: string | null; quantity: string | number; billing: string; complimentary: boolean; line_hours: string | number; line_amount: string | number }[];
+}
+
+/** Estimate on the BBM letterhead: services, sizing, hours and fees from the stored estimate only. */
+export async function renderEstimatePdf(org: OrgProfile, e: EstimatePdfData, opts: { showHours: boolean }): Promise<Uint8Array> {
+  const doc = await LetterheadDoc.create(org, `${org.brand_name} × ${e.prepared_for} · Estimate ${e.number}`, {
+    title: `Estimate ${e.number} – ${e.prepared_for}`, watermark: e.status === "archived" ? "ARCHIVED" : undefined,
+  });
+  const n2 = (v: string | number) => Number(Number(v).toFixed(2));
+  doc.title("Estimate", e.title);
+  doc.keyValues([
+    ["Reference", e.number],
+    ["Date", fmtDate(e.created_at)],
+    ...(e.valid_until ? [["Valid until", fmtDate(e.valid_until)] as [string, string]] : []),
+    ["Prepared for", e.prepared_for],
+  ]);
+  let n = 1;
+  const pct = e.tax_percent === null || e.tax_percent === undefined ? null : Number(e.tax_percent);
+  const section = (billing: "one_time" | "monthly", heading: string) => {
+    const rows = e.lines.filter((l) => l.billing === billing && Number(l.quantity) > 0);
+    if (rows.length === 0) return;
+    doc.heading(n++, heading);
+    const head = opts.showHours ? ["Service / item", "Qty", "Hours", "Amount"] : ["Service / item", "Qty", "Amount"];
+    const cols = opts.showHours
+      ? [{ w: 0.55 }, { w: 0.15, align: "r" as const }, { w: 0.12, align: "r" as const }, { w: 0.18, align: "r" as const }]
+      : [{ w: 0.62 }, { w: 0.18, align: "r" as const }, { w: 0.2, align: "r" as const }];
+    const body = rows.map((l) => {
+      const item = `${l.block_title}\n${l.label}`;
+      const q = `${n2(l.quantity)}${l.unit ? ` ${l.unit}` : ""}`;
+      const amt = l.complimentary ? "Complimentary" : inr(l.line_amount);
+      return opts.showHours ? [item, q, `${n2(l.line_hours)} h`, amt] : [item, q, amt];
+    });
+    const monthly = billing === "monthly";
+    const sub = monthly ? e.monthly_subtotal : e.one_time_subtotal;
+    const tax = monthly ? e.monthly_tax : e.one_time_tax;
+    const tot = monthly ? e.monthly_total : e.one_time_total;
+    const hours = monthly ? e.monthly_hours : e.one_time_hours;
+    const per = monthly ? " per month" : "";
+    doc.table(head, body, cols, {
+      totals: [
+        ...(opts.showHours ? [[`Estimated work hours${per}`, `${n2(hours)} h`] as [string, string]] : []),
+        [`Fees${per}`, inr(sub)],
+        ...(!monthly && Number(e.adjustment) > 0 ? [["Negotiated reduction", `- ${inr(e.adjustment)}`] as [string, string]] : []),
+        ...(pct !== null ? [[e.tax_label?.includes("%") ? e.tax_label : `${e.tax_label ?? "Tax"} (${pct}%)`, inr(tax)] as [string, string]] : []),
+        [monthly ? "Total per month" : "Total (one-time)", inr(tot), true],
+      ],
+    });
+  };
+  section("one_time", "One-time work");
+  section("monthly", "Monthly services");
+  if (pct === null) doc.paragraph("Taxes are not included in this estimate.", { size: 9, color: MUTED });
+  if (e.notes) { doc.heading(n++, "Notes"); doc.paragraph(e.notes); }
+  doc.paragraph("This is an estimate based on the scope discussed. The final scope and price are confirmed in a quotation. Third-party charges (hosting, domain, ad spend, paid platforms and tools) are not included unless listed above.", { size: 9, color: MUTED });
+  return doc.finish();
+}

@@ -11,6 +11,10 @@ NEXORA follows one real business record from first enquiry to payment: **lead â†
 - **My work / Timesheets**: update task status; log hours daily and submit them.
 - **Notifications**: deadlines, approvals, overdue invoices, renewals.
 
+## Estimating in front of a client
+
+Sales, **Estimates**, New estimate. Add each service the client wants, change the sizing numbers (pages, posts, days...), use **+ Add-on** for listed extras or **+ Custom add-on** for anything else (enter hours; the price fills in from the standard hourly rate and can be changed). Tick "Free" for complimentary items. Hours, fees, GST and totals update as you type; press **Save estimate**. **Client PDF** prints it on the letterhead (or without hours). When the client agrees, **Copy into quotation** on a draft quotation for their opportunity. Rates live in Settings, **Estimator rates**.
+
 ## Selling
 
 1. Qualified lead â†’ **New opportunity**.

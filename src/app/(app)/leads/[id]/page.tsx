@@ -154,6 +154,7 @@ export default async function LeadDetail({ params }: { params: Promise<{ id: str
               <div className="space-y-3">
                 <Alert tone="success">Qualified on {fmtDateTime(lead.qualified_at)} by {nameOf(lead.qualified_by)}.</Alert>
                 {opportunities.map((o) => <p key={o.id} className="text-sm">Opportunity: <Link className="underline" href={`/sales/${o.id}`}>{o.title}</Link> ({o.stage})</p>)}
+                {perms.has("sales.write") && <p className="text-sm"><Link className="underline" href={`/estimates?lead=${lead.id}&for=${encodeURIComponent(lead.company_name ?? lead.contact_name ?? "")}`} data-testid="lead-new-estimate">Start an estimate for this lead</Link></p>}
                 {perms.has("sales.write") && opportunities.length === 0 && <NewOpportunityForm leadId={lead.id} defaultTitle={`${lead.company_name ?? lead.contact_name ?? "New client"} engagement`} />}
               </div>
             ) : perms.has("leads.qualify") && !["archived", "converted"].includes(lead.status) && !lead.merged_into_id ? (

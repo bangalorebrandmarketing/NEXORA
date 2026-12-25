@@ -16,7 +16,10 @@ export const NAV: NavGroup[] = [
   },
   {
     label: "Sales",
-    items: [{ href: "/sales", label: "Opportunities", permission: "sales.read", mobile: true }],
+    items: [
+      { href: "/sales", label: "Opportunities", permission: "sales.read", mobile: true },
+      { href: "/estimates", label: "Estimates", permission: "sales.read" },
+    ],
   },
   {
     label: "Clients",
@@ -63,6 +66,7 @@ export const NAV: NavGroup[] = [
       { href: "/settings/roles", label: "Roles & permissions", permission: "users.read" },
       { href: "/settings/lead-sources", label: "Lead sources", permission: "settings.manage" },
       { href: "/settings/services", label: "Services catalogue", permission: "services.read" },
+      { href: "/settings/estimator", label: "Estimator rates", permission: "services.read" },
       { href: "/settings/templates", label: "Agreement templates", permission: "templates.manage" },
       { href: "/settings/organisation", label: "Organisation details", permission: "settings.manage" },
       { href: "/settings/finance", label: "Tax rules", permission: "settings.manage" },

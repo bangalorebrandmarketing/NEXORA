@@ -1,3 +1,4 @@
+import { resetSignInLimiter } from "./global-setup";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 const PASSWORD = process.env.E2E_PASSWORD ?? "Local-Test-Passw0rd!";
@@ -16,6 +17,8 @@ async function session(browser: Browser, email: string) {
   await signIn(page, email);
   return page;
 }
+
+test.beforeAll(resetSignInLimiter);
 
 test("sales to active retainer: catalogue, discovery, research, BRD, quotation, PDF, client, onboarding, MOU, signature, engagement", async ({ browser }) => {
   test.setTimeout(300_000);
