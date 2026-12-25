@@ -107,10 +107,16 @@ test("mobile: lead inbox and calendar work on a phone-sized screen", async ({ br
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   await signIn(page, "bd@bbm.test");
-  await page.getByRole("navigation", { name: "Quick" }).getByRole("link", { name: "Follow-up calendar" }).click();
+  await page.getByRole("navigation", { name: "Quick" }).getByRole("link", { name: "Follow-ups" }).click();
   await expect(page.getByRole("heading", { name: "Follow-up calendar" })).toBeVisible();
   await page.getByRole("link", { name: "Next 7 days" }).click();
   await expect(page.getByText(/Meera/).first()).toBeVisible();
   await page.screenshot({ path: "test-results/mobile-calendar.png", fullPage: true });
+  // Every section is one tap away through Menu, which closes again after navigating.
+  await page.getByRole("button", { name: "Menu" }).click();
+  const menu = page.getByRole("dialog", { name: "Menu" });
+  await menu.getByRole("link", { name: "Lead inbox" }).click();
+  await expect(page.getByRole("heading", { name: "Lead inbox" })).toBeVisible();
+  await expect(menu).toBeHidden();
   await ctx.close();
 });

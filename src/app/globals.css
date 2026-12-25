@@ -21,3 +21,9 @@ body {
 }
 :focus-visible { outline: 2px solid var(--color-brand-orange); outline-offset: 2px; }
 dialog::backdrop { background: rgb(26 17 24 / 0.45); }
+
+/* Phones: wide tables scroll sideways inside their card instead of squeezing every column. */
+@media (max-width: 767px) {
+  .overflow-x-auto > table { min-width: 40rem; }
+  input, select, textarea { font-size: 16px; } /* stops iOS zooming into fields */
+}

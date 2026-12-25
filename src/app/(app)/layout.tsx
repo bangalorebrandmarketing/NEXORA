@@ -23,13 +23,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-line bg-white px-4 py-3 md:hidden">
-          <span className="font-display text-lg font-extrabold">NEXORA</span>
-          <form action={signOut}><button className="text-sm underline">Sign out</button></form>
+        <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-white/10 bg-ink px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] md:hidden">
+          <Link href="/" className="flex items-center gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/bbm-mark.png" alt="" className="h-7 w-7 rounded" />
+            <span className="font-display text-lg font-extrabold tracking-wide text-white">NEXORA</span>
+          </Link>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-6 md:px-8 md:pb-10">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] pt-5 md:px-8 md:pb-10 md:pt-6">{children}</main>
       </div>
-      <MobileNav groups={groups} />
+      <MobileNav groups={groups} signOut={signOut} user={{ name: ctx.user.fullName || ctx.user.email, roles: ctx.user.roles.map((r) => r.replace(/_/g, " ")).join(", ") }} />
     </div>
   );
 }
