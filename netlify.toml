@@ -6,3 +6,8 @@
 
 [build.environment]
   NODE_VERSION = "22"
+
+# Run Next.js through Netlify's adapter (server pages, server actions, proxy.ts).
+# Without it Netlify uploads .next as static files and every page returns 404.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
