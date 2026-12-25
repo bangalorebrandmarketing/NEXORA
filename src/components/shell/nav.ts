@@ -1,0 +1,31 @@
+// Navigation (spec §16). Only modules that are built appear; each is gated by
+// the permission its pages require.
+export interface NavItem { href: string; label: string; permission?: string; mobile?: boolean }
+export interface NavGroup { label: string; items: NavItem[] }
+
+export const NAV: NavGroup[] = [
+  { label: "Overview", items: [{ href: "/", label: "Dashboard", mobile: true }] },
+  {
+    label: "Leads / Calls",
+    items: [
+      { href: "/leads", label: "Lead inbox", permission: "leads.read_assigned", mobile: true },
+      { href: "/followups", label: "Follow-up calendar", permission: "calls.write", mobile: true },
+      { href: "/leads/import", label: "Import leads", permission: "leads.import" },
+      { href: "/leads/duplicates", label: "Duplicate review", permission: "leads.merge" },
+    ],
+  },
+  {
+    label: "Settings",
+    items: [
+      { href: "/settings/users", label: "Users & invitations", permission: "users.read" },
+      { href: "/settings/roles", label: "Roles & permissions", permission: "users.read" },
+      { href: "/settings/lead-sources", label: "Lead sources", permission: "settings.manage" },
+      { href: "/settings/audit", label: "Audit log", permission: "audit.read" },
+    ],
+  },
+];
+
+export function visibleNav(permissions: Set<string>): NavGroup[] {
+  return NAV.map((g) => ({ ...g, items: g.items.filter((i) => !i.permission || permissions.has(i.permission)) }))
+    .filter((g) => g.items.length > 0);
+}

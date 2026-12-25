@@ -16,9 +16,9 @@ export async function parseUpload(fileName: string, bytes: ArrayBuffer): Promise
   if (!ALLOWED_EXT.test(fileName)) throw new AppError("validation", "Upload a .csv or .xlsx file.");
   try {
     if (/\.csv$/i.test(fileName)) return parseCsv(new TextDecoder("utf-8").decode(bytes));
-    const { default: readXlsxFile } = await import("read-excel-file/node");
-    const matrix = await readXlsxFile(Buffer.from(bytes));
-    return sheetFromMatrix(matrix as unknown[][]);
+    const { readSheet } = await import("read-excel-file/node");
+    const matrix = await readSheet(Buffer.from(bytes), 1);
+    return sheetFromMatrix(matrix as unknown as unknown[][]);
   } catch (e) {
     if (e instanceof AppError) throw e;
     throw new AppError("validation", `Could not read the file: ${(e as Error).message}`);

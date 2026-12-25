@@ -1,0 +1,11 @@
+{
+  "name": "NEXORA",
+  "short_name": "NEXORA",
+  "description": "Bangalore Brand Marketing operating platform",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fcf8f6",
+  "theme_color": "#1a1118",
+  "icons": [{ "src": "/bbm-mark.png", "sizes": "any", "type": "image/png", "purpose": "any" }]
+}
