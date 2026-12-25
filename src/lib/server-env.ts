@@ -48,6 +48,22 @@ export function serverEnv(): ServerEnv {
   return cached;
 }
 
+/**
+ * Names of settings that are set but invalid, with a short reason. Never includes values,
+ * so it is safe to show on the setup page.
+ */
+export function envProblems(): { key: string; reason: string }[] {
+  const r = schema.safeParse(blankToUndefined(process.env));
+  if (r.success) return [];
+  return r.error.issues.map((i) => ({
+    key: String(i.path[0] ?? "unknown"),
+    reason: i.code === "too_small" ? `too short (needs at least ${"minimum" in i ? String(i.minimum) : "more"} characters)`
+      : i.code === "invalid_format" ? "wrong format (for a web address use the full https:// form)"
+      : i.code === "invalid_value" ? "not one of the allowed values"
+      : "invalid",
+  }));
+}
+
 /** Tests change env between cases; production never calls this. */
 export function resetServerEnvCache() {
   cached = undefined;
