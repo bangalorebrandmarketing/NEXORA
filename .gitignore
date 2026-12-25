@@ -15,3 +15,11 @@ test-results/
 
 # Local Netlify folder
 .netlify
+
+# Android build output and any local signing material
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.jks
+*.keystore

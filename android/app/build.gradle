@@ -1,0 +1,47 @@
+// NEXORA for Android: a Trusted Web Activity that opens the live NEXORA site full-screen.
+// The app holds no data and no secrets; everything runs on the website, with its own sign-in.
+// Signing: pass the BBM release keystore through environment variables (never commit it):
+//   NEXORA_KEYSTORE=/path/nexora-release.jks NEXORA_KEYSTORE_PASSWORD=... ./gradlew assembleRelease
+plugins { id "com.android.application" }
+
+def siteHost = "nexora-cca7.netlify.app"
+
+android {
+    namespace "in.bangalorebrandmarketing.nexora"
+    compileSdk 36
+    defaultConfig {
+        applicationId "in.bangalorebrandmarketing.nexora"
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName "1.0.0"
+        manifestPlaceholders = [hostName: siteHost, launchUrl: "https://" + siteHost + "/"]
+        resValue "string", "app_name", "NEXORA"
+        resValue "string", "asset_statements",
+            "[{ \\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": { \\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://" + siteHost + "\\\" } }]"
+    }
+    signingConfigs {
+        release {
+            if (System.getenv("NEXORA_KEYSTORE")) {
+                storeFile file(System.getenv("NEXORA_KEYSTORE"))
+                storePassword System.getenv("NEXORA_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("NEXORA_KEY_ALIAS") ?: "nexora"
+                keyPassword System.getenv("NEXORA_KEY_PASSWORD") ?: System.getenv("NEXORA_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv("NEXORA_KEYSTORE")) signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.8.0"
+}
