@@ -198,6 +198,34 @@ export class LetterheadDoc {
     this.y -= 8;
   }
 
+  /** Two signature spaces side by side (BBM left, client right): signature, name, designation, date. Kept on one page. */
+  signatureBlock(parties: [string, string]) {
+    const lines = ["Signature", "Name", "Designation", "Date"];
+    const rowH = 34;
+    this.ensure(30 + lines.length * rowH);
+    const gap = 30;
+    const colW = (A4[0] - 2 * M - gap) / 2;
+    parties.forEach((party, c) => {
+      const x = M + c * (colW + gap);
+      for (const [i, l] of this.wrap(party, this.f.semibold, 10, colW).entries()) {
+        this.page.drawText(l, { x, y: this.y - i * 13, size: 10, font: this.f.semibold, color: INK });
+      }
+    });
+    const partyLines = Math.max(...parties.map((p) => this.wrap(p, this.f.semibold, 10, colW).length));
+    this.y -= partyLines * 13 + 10;
+    for (const label of lines) {
+      const extra = label === "Signature" ? 14 : 0;
+      this.y -= rowH - 14 + extra;
+      parties.forEach((_, c) => {
+        const x = M + c * (colW + gap);
+        this.page.drawLine({ start: { x, y: this.y }, end: { x: x + colW, y: this.y }, thickness: 0.6, color: MUTED });
+        this.page.drawText(label, { x, y: this.y - 10, size: 8, font: this.f.regular, color: MUTED });
+      });
+      this.y -= 14;
+    }
+    this.y -= 8;
+  }
+
   async finish(): Promise<Uint8Array> {
     const pages = this.pdf.getPages();
     pages.forEach((p, i) => {

@@ -49,7 +49,7 @@ export async function renderQuotationPdf(org: OrgProfile, q: QuotePdfData): Prom
         ["Subtotal", inr(q.subtotal, q.currency)],
         ...(Number(q.discount_total) > 0 ? [["Discount", `- ${inr(q.discount_total, q.currency)}`] as [string, string]] : []),
         ...(q.tax_percent !== null && q.tax_percent !== undefined
-          ? [[`${q.tax_label ?? "Tax"} (${Number(q.tax_percent)}%)`, inr(q.tax_amount, q.currency)] as [string, string]]
+          ? [[`${q.tax_label?.trim() || "Tax"} (${Number(q.tax_percent)}%)`, inr(q.tax_amount, q.currency)] as [string, string]]
           : []),
         ["Total", inr(q.total, q.currency), true],
       ],
@@ -59,6 +59,8 @@ export async function renderQuotationPdf(org: OrgProfile, q: QuotePdfData): Prom
     doc.paragraph("Taxes are not included in this quotation.", { size: 9, color: MUTED });
   }
   if (q.terms) { doc.heading(n++, "Terms"); doc.paragraph(q.terms); }
+  doc.heading(n++, "Acceptance");
+  doc.signatureBlock([`For ${org.legal_name || org.brand_name}`, `For ${client}`]);
   return doc.finish();
 }
 
@@ -81,7 +83,9 @@ export async function renderBrdPdf(org: OrgProfile, b: { title: string; client: 
         [{ w: 0.4 }, { w: 0.15 }, { w: 0.45 }]);
     }
   }
-  if (b.content.signoff) { doc.heading(n++, "Sign-off"); doc.paragraph(b.content.signoff); }
+  doc.heading(n++, "Sign-off");
+  if (b.content.signoff) doc.paragraph(b.content.signoff);
+  doc.signatureBlock([`For ${org.legal_name || org.brand_name}`, `For ${b.client}`]);
   return doc.finish();
 }
 

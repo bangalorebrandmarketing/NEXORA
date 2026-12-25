@@ -3,12 +3,8 @@ import { requireStaffPage } from "@/server/auth/session";
 import { visibleNav } from "@/components/shell/nav";
 import { MobileNav, Sidebar } from "@/components/shell/sidebar";
 import { signOut } from "@/server/auth/actions";
-import { redirect } from "next/navigation";
-import { envProblems } from "@/lib/server-env";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  // A mistyped hosting setting would otherwise surface as an unexplained server error on every page.
-  if (envProblems().length) redirect("/setup-required");
   const ctx = await requireStaffPage();
   const groups = visibleNav(ctx.user.permissions);
   return (

@@ -164,6 +164,26 @@ describe("quotations", () => {
     });
   });
 
+  it("accepting one version supersedes another version that was already sent", async () => {
+    await withDb(async (db) => {
+      const { bd, admin, opp } = await setup(db);
+      const svc = await service(db, admin);
+      const brd = await approvedBrd(db, bd, admin, opp);
+      const ids: string[] = [];
+      for (let i = 0; i < 2; i++) {
+        const q = await db.as(bd, () => db.one<{ id: string }>(`insert into public.quotations (opportunity_id, brd_version_id, version) values ($1, $2, $3) returning id`, [opp, brd, i + 1]));
+        await db.as(bd, () => db.q(`insert into public.quotation_items (quotation_id, service_id, name, pricing_model, quantity, unit_price) values ($1, $2, 'Instagram management', 'monthly', 1, 200000)`, [q.id, svc]));
+        await db.as(bd, () => db.q(`select public.submit_quotation($1)`, [q.id]));
+        await db.as(admin, () => db.q(`select public.decide_quotation($1, true, 'ok')`, [q.id]));
+        await db.as(bd, () => db.q(`update public.quotations set status = 'sent' where id = $1`, [q.id]));
+        ids.push(q.id);
+      }
+      await db.as(bd, () => db.q(`select public.accept_quotation($1, 'Signed copy received on WhatsApp')`, [ids[1]]));
+      const rows = await db.q<{ id: string; status: string }>(`select id, status from public.quotations where id = any($1::uuid[])`, [ids]);
+      expect(Object.fromEntries(rows.map((r) => [r.id, r.status]))).toEqual({ [ids[0]]: "superseded", [ids[1]]: "accepted" });
+    });
+  });
+
   it("a client user and an employee see no sales data", async () => {
     await withDb(async (db) => {
       const { bd, admin, opp } = await setup(db);

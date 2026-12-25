@@ -17,3 +17,17 @@ describe("envProblems", () => {
     expect(envProblems()).toEqual([]);
   });
 });
+
+describe("serverEnv tolerance", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it("treats an invalid optional setting as unset instead of throwing", async () => {
+    const mod = await import("@/lib/server-env");
+    vi.stubEnv("CRON_SECRET", "too-short");
+    vi.stubEnv("APP_ENV", "production");
+    mod.resetServerEnvCache();
+    const env = mod.serverEnv();
+    expect(env.CRON_SECRET).toBeUndefined();
+    expect(env.APP_ENV).toBe("production");
+    mod.resetServerEnvCache();
+  });
+});
