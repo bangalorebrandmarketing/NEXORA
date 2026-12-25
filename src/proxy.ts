@@ -3,12 +3,41 @@ import { createServerClient } from "@supabase/ssr";
 
 const PUBLIC_PATHS = ["/login", "/forgot-password", "/auth/", "/api/webhooks/", "/api/public/", "/api/health", "/api/cron/", "/setup-required"];
 
+/** Per-request nonce CSP (scripts need the nonce; inline style attributes are allowed for layout widths). */
+function contentSecurityPolicy(nonce: string, https: boolean) {
+  const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+  const dev = process.env.NODE_ENV === "development";
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' blob: data:",
+    "font-src 'self'",
+    `connect-src 'self'${supabase ? ` ${new URL(supabase).origin}` : ""}`,
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    ...(https ? ["upgrade-insecure-requests"] : []),
+  ].join("; ");
+}
+
 export async function proxy(request: NextRequest) {
   const requestId = request.headers.get("x-request-id") ?? crypto.randomUUID();
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const csp = contentSecurityPolicy(nonce, request.nextUrl.protocol === "https:");
   const reqHeaders = new Headers(request.headers);
   reqHeaders.set("x-request-id", requestId);
-  let response = NextResponse.next({ request: { headers: reqHeaders } });
-  response.headers.set("x-request-id", requestId);
+  reqHeaders.set("x-nonce", nonce);
+  reqHeaders.set("Content-Security-Policy", csp);
+  const secure = (r: NextResponse) => {
+    r.headers.set("x-request-id", requestId);
+    r.headers.set("Content-Security-Policy", csp);
+    return r;
+  };
+  let response = secure(NextResponse.next({ request: { headers: reqHeaders } }));
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -26,8 +55,7 @@ export async function proxy(request: NextRequest) {
       getAll: () => request.cookies.getAll(),
       setAll: (toSet, headers) => {
         toSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        response = NextResponse.next({ request: { headers: reqHeaders } });
-        response.headers.set("x-request-id", requestId);
+        response = secure(NextResponse.next({ request: { headers: reqHeaders } }));
         toSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
         Object.entries(headers ?? {}).forEach(([k, v]) => response.headers.set(k, v));
       },

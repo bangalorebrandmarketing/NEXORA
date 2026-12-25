@@ -22,6 +22,12 @@ The e2e global setup clears `rate_limits` in `nexora_e2e` before each run, becau
 
 After applying a new migration to a running PostgREST database, run `notify pgrst, 'reload schema'` or new tables return "not in the schema cache".
 
+## Security and recovery checks
+
+- `tests/db/security.test.ts` is a release gate: RLS on every public table, `search_path` pinned on every SECURITY DEFINER function, and no anonymous access beyond `my_permissions()`.
+- `scripts/backup-db.sh` and `scripts/restore-check.sh` are tested by backing up a database and restoring it into a scratch database (see RUNBOOKS.md). `scripts/backup-storage.mjs` needs a hosted Supabase project and is not yet tested.
+- CI (`.github/workflows/ci.yml`) runs lint, type check, unit tests, migrations on an empty Postgres 16 plus the database tests, and the production build. Integration and browser tests need GoTrue and PostgREST and run locally.
+
 ## Rules
 
 - No mocks for the database or auth in DB, integration or e2e tests.

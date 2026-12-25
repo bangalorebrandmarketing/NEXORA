@@ -11,3 +11,4 @@ next-env.d.ts
 tools/
 playwright-report/
 test-results/
+/backups/

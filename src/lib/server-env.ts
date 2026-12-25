@@ -35,6 +35,8 @@ const schema = z.object({
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
   ANTHROPIC_MODEL: z.string().min(1).optional(),
   AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300_000).default(60_000),
+  // Optional: incoming-webhook URL that receives a short alert for each server error (see src/instrumentation.ts)
+  ERROR_ALERT_WEBHOOK_URL: z.url().optional(),
   // Website form: comma-separated origins allowed to post from a browser
   WEBSITE_ALLOWED_ORIGINS: z.string().optional(),
 });
