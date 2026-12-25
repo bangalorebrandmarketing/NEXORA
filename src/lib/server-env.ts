@@ -28,6 +28,13 @@ const schema = z.object({
   GMAIL_SENDER: z.string().email().optional(),
   // Scheduled jobs (notifications): callers must send Authorization: Bearer <CRON_SECRET>
   CRON_SECRET: z.string().min(24).optional(),
+  // AI gateway: Ollama by default (self-hosted), Claude optional and only when an admin allows cloud AI
+  OLLAMA_BASE_URL: z.url().optional(),
+  OLLAMA_MODEL: z.string().min(1).optional(),
+  OLLAMA_API_KEY: z.string().min(1).optional(), // when Ollama sits behind an authenticating proxy
+  ANTHROPIC_API_KEY: z.string().min(1).optional(),
+  ANTHROPIC_MODEL: z.string().min(1).optional(),
+  AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300_000).default(60_000),
   // Website form: comma-separated origins allowed to post from a browser
   WEBSITE_ALLOWED_ORIGINS: z.string().optional(),
 });

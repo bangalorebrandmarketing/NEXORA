@@ -12,6 +12,8 @@ import { costSummary, engagementTasks, listManpower } from "@/server/delivery/de
 import { listServices } from "@/server/sales/sales";
 import { engagementFinance, listInvoices } from "@/server/finance/finance";
 import { InvoiceDraftForm } from "@/components/finance/finance-forms";
+import { AiPanel } from "@/components/ai/ai-panel";
+import { aiSettings, recentAi } from "@/server/ai/ai";
 import { DependencyForm, GenerateTasksForm, ManagerForm, TaskEdit, TaskForm, TaskStatusControl } from "@/components/delivery/delivery-forms";
 import { AmendmentForm, CommitmentForm, DelayForm, DeliverableForm, MarkSignedForm, PaymentConditionForm, StaffDecisionForm } from "@/components/engagements/engagement-forms";
 
@@ -41,6 +43,8 @@ export default async function EngagementPage({ params }: { params: Promise<{ id:
     engagementFinance(ctx, e.id),
     perms.has("finance.read") ? listInvoices(ctx, { engagementId: e.id }) : Promise.resolve([]),
   ]);
+  const canAi = perms.has("ai.use") && (perms.has("tasks.read_all") || taskWrite);
+  const [ai, aiHistory] = canAi ? await Promise.all([aiSettings(ctx), recentAi(ctx, "engagement", e.id, 3)]) : [null, []];
   const billedPeriods = new Set(invoices.filter((i) => i.status !== "void").map((i) => i.period_id));
   const people = team.filter((m) => m.status === "active").map((m) => ({ id: m.id, label: m.full_name }));
   const managers = team.filter((m) => m.profile_id && m.status === "active").map((m) => ({ id: m.profile_id as string, label: m.full_name }));
@@ -189,6 +193,12 @@ export default async function EngagementPage({ params }: { params: Promise<{ id:
               <ul className="text-xs text-muted">{cost.people.map((p) => <li key={p.name}>{p.name}: {p.hours} h × {p.rate === null ? "rate missing" : fmtMoney(p.rate)}</li>)}</ul>
               {cost.missing_rates.length > 0 && <p className="text-xs text-brand-pink">Cost rate missing for {cost.missing_rates.join(", ")}. Add it in People.</p>}
               <p className="text-xs text-muted">Never shown to clients.</p>
+            </Card>
+          )}
+          {ai && signedOrLater && (
+            <Card className="space-y-2">
+              <h2 className="font-display text-base font-semibold">AI delivery check</h2>
+              <AiPanel purposes={["engagement_health"]} entityId={e.id} path={`/engagements/${e.id}`} history={aiHistory} claudeAllowed={ai.claude_allowed} />
             </Card>
           )}
           {(fin || perms.has("finance.read")) && (

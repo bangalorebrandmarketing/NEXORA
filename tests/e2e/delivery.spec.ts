@@ -5,6 +5,20 @@ const PASSWORD = process.env.E2E_PASSWORD ?? "Local-Test-Passw0rd!";
 const DB = process.env.E2E_DATABASE_URL ?? "postgres://postgres@localhost:54322/nexora_e2e";
 const stamp = Date.now().toString().slice(-6);
 
+/** The day in the last 20 with the least time already logged by this person (read-only query). */
+async function quietDay(email: string) {
+  const db = new Client({ connectionString: DB });
+  await db.connect();
+  try {
+    const r = await db.query(
+      `select d::date::text as day from generate_series(current_date - 19, current_date, interval '1 day') d
+       left join (select t.work_date, sum(t.hours) h from public.timesheet_entries t join public.manpower m on m.id = t.manpower_id
+                  join public.profiles p on p.id = m.profile_id where p.email = $1 group by 1) x on x.work_date = d::date
+       order by coalesce(x.h, 0), d desc limit 1`, [email]);
+    return r.rows[0].day as string;
+  } finally { await db.end(); }
+}
+
 async function session(browser: Browser, email: string) {
   const page = await (await browser.newContext()).newPage();
   await page.goto("/login");
@@ -99,8 +113,8 @@ test("delivery: people, tasks with dependencies, employee work, timesheet approv
 
   // Employee logs and submits time; the PM approves with fewer payable hours.
   await emp.goto("/timesheets");
-  // A different day in the visible 3-week window per run, so repeat runs never hit the 16-hours-a-day cap.
-  await emp.getByLabel("Date").fill(new Date(Date.now() - (Number(stamp) % 20) * 864e5).toISOString().slice(0, 10));
+  // Repeat runs accumulate hours: pick the day in the visible 3-week window with the fewest hours logged (16-hour daily cap).
+  await emp.getByLabel("Date").fill(await quietDay("employee@bbm.test"));
   await emp.getByLabel("Hours").fill("5");
   await emp.getByLabel("Task").selectOption({ label: `Delivery Test Co ${stamp}: Design homepage` });
   await emp.getByLabel("What you did").fill(`Homepage layout ${stamp}`);

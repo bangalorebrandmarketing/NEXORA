@@ -8,6 +8,10 @@ import { OUTCOME_LABELS, QUALIFICATION_CRITERIA, STATUS_LABELS, type CallOutcome
 import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { fmtDateTime, humanize } from "@/lib/format";
 import { NewOpportunityForm } from "@/components/sales/sales-forms";
+import { AiPanel } from "@/components/ai/ai-panel";
+import { AttributeForm } from "@/components/referrals/referral-forms";
+import { aiSettings, recentAi } from "@/server/ai/ai";
+import { leadReferral } from "@/server/referrals/referrals";
 import { AssignControl, CallButton, EditLeadForm, FollowupForm, FollowupRowActions, NoteForm, QualificationForm, StatusControl } from "@/components/crm/lead-actions";
 
 export const metadata = { title: "Lead" };
@@ -31,6 +35,12 @@ export default async function LeadDetail({ params }: { params: Promise<{ id: str
   const opportunities = qualified && perms.has("sales.read")
     ? (unwrap(await ctx.supabase.from("opportunities").select("id,title,stage").eq("lead_id", lead.id).order("created_at")) as { id: string; title: string; stage: string }[])
     : [];
+  const canAi = perms.has("ai.use");
+  const [aiHistory, ai, referral] = await Promise.all([
+    canAi ? recentAi(ctx, "lead", lead.id) : Promise.resolve([]),
+    canAi ? aiSettings(ctx) : Promise.resolve(null),
+    leadReferral(ctx, lead.id),
+  ]);
   const title = lead.contact_name || lead.company_name || lead.phone_e164 || lead.email || "Lead";
   const mailto = lead.email
     ? `mailto:${lead.email}?subject=${encodeURIComponent("Bangalore Brand Marketing: your enquiry")}&body=${encodeURIComponent(`Hi ${lead.contact_name ?? ""},\n\n`)}`
@@ -112,6 +122,13 @@ export default async function LeadDetail({ params }: { params: Promise<{ id: str
               ))}
             </ul>
           </Card>
+          {canAi && ai && (
+            <Card>
+              <h2 className="mb-2 font-display text-lg font-semibold">AI assistant</h2>
+              <AiPanel purposes={["lead_summary", "email_draft"]} entityId={lead.id} path={`/leads/${lead.id}`} history={aiHistory}
+                claudeAllowed={ai.claude_allowed} canDraftEmail={perms.has("comms.draft")} />
+            </Card>
+          )}
         </div>
 
         <div className="space-y-4">
@@ -157,6 +174,14 @@ export default async function LeadDetail({ params }: { params: Promise<{ id: str
               </ul>
             )}
           </Card>
+          {(referral || perms.has("referrals.manage")) && (
+            <Card data-testid="lead-referral">
+              <h2 className="mb-2 font-display text-lg font-semibold">Referral</h2>
+              {referral ? (
+                <p className="text-sm">Referred by <b>{referral.referral_partners?.name}</b> ({referral.referral_partners?.code}) · {humanize(referral.status)}</p>
+              ) : !lead.merged_into_id ? <AttributeForm leadId={lead.id} /> : null}
+            </Card>
+          )}
         </div>
       </div>
     </>

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
-const PUBLIC_PATHS = ["/login", "/forgot-password", "/auth/", "/api/webhooks/", "/api/public/", "/api/health", "/setup-required"];
+const PUBLIC_PATHS = ["/login", "/forgot-password", "/auth/", "/api/webhooks/", "/api/public/", "/api/health", "/api/cron/", "/setup-required"];
 
 export async function proxy(request: NextRequest) {
   const requestId = request.headers.get("x-request-id") ?? crypto.randomUUID();
@@ -43,5 +43,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|bbm-mark.png|manifest.webmanifest|sw.js|robots.txt).*)"],
+  matcher: ["/((?!_next/static|_next/image|bbm-mark.png|icons/|offline.html|manifest.webmanifest|sw.js|robots.txt).*)"],
 };

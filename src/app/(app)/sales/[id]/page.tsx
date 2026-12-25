@@ -7,6 +7,8 @@ import { Alert, Badge, Card, PageHeader } from "@/components/ui";
 import { fmtDate, fmtDateTime, fmtMoney, toLocalInput } from "@/lib/format";
 import { DiscoveryForm, FactForm, NewBrdButton, NewQuoteButton, ResearchForm, SmallAction, StageControl } from "@/components/sales/sales-forms";
 import { reviewResearchAction } from "../actions";
+import { AiPanel } from "@/components/ai/ai-panel";
+import { aiSettings, recentAi } from "@/server/ai/ai";
 
 export const metadata = { title: "Opportunity" };
 
@@ -24,6 +26,9 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
   const openDraft = brds.find((b) => b.status === "draft" || b.status === "submitted");
   const r = research[0];
   const lead = opp.lead;
+  const canAi = ctx.user.permissions.has("ai.use");
+  const ai = canAi ? await aiSettings(ctx) : null;
+  const aiHistory = canAi ? await Promise.all(discovery.map((d) => recentAi(ctx, "discovery", d.id, 3))) : [];
 
   return (
     <>
@@ -47,6 +52,11 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
                   {write ? (
                     <DiscoveryForm opportunityId={opp.id} initial={{ id: d.id, title: d.title, meeting_at: d.meeting_at ? toLocalInput(new Date(d.meeting_at)) : "", attendees: d.attendees.map((a) => a.line).join("\n"), meet_url: d.meet_url ?? "", notes: d.notes ?? "", questions: d.questions ?? "", actions: d.actions ?? "", next_steps: d.next_steps ?? "", recording_consent: d.recording_consent }} />
                   ) : <p className="whitespace-pre-wrap text-sm">{d.notes}</p>}
+                  {ai && d.notes && (
+                    <div className="mt-3 border-t border-line pt-3">
+                      <AiPanel purposes={["discovery_extract"]} entityId={d.id} path={`/sales/${opp.id}`} history={aiHistory[discovery.indexOf(d)] ?? []} claudeAllowed={ai.claude_allowed} />
+                    </div>
+                  )}
                 </div>
               </details>
             ))}

@@ -50,6 +50,13 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    label: "Reports & growth",
+    items: [
+      { href: "/reports", label: "Reports", permission: "reports.read" },
+      { href: "/referrals", label: "Referral partners", permission: "referrals.manage" },
+    ],
+  },
+  {
     label: "Settings",
     items: [
       { href: "/settings/users", label: "Users & invitations", permission: "users.read" },
@@ -61,6 +68,7 @@ export const NAV: NavGroup[] = [
       { href: "/settings/finance", label: "Tax rules", permission: "settings.manage" },
       { href: "/settings/email-templates", label: "Email templates", permission: "comms.approve" },
       { href: "/settings/integrations", label: "Integrations", permission: "integrations.read" },
+      { href: "/settings/ai", label: "AI", permission: "settings.manage" },
       { href: "/settings/audit", label: "Audit log", permission: "audit.read" },
     ],
   },

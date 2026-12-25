@@ -30,7 +30,11 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           </Card>
         </>
       ) : (
-        <Card><p className="text-sm text-muted">Your tasks and timesheets will appear here once the delivery module is live.</p></Card>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {ctx.user.permissions.has("tasks.read_assigned") && <a href="/work" className="rounded-lg border border-line bg-white p-4 hover:border-ink"><p className="font-display text-lg font-semibold">My work</p><p className="text-sm text-muted">Tasks assigned to you, with due dates and blockers.</p></a>}
+          {ctx.user.permissions.has("timesheets.write_own") && <a href="/timesheets" className="rounded-lg border border-line bg-white p-4 hover:border-ink"><p className="font-display text-lg font-semibold">Timesheets</p><p className="text-sm text-muted">Log today&apos;s hours and submit them for approval.</p></a>}
+          <a href="/notifications" className="rounded-lg border border-line bg-white p-4 hover:border-ink"><p className="font-display text-lg font-semibold">Notifications</p><p className="text-sm text-muted">Deadlines and approvals waiting on you.</p></a>
+        </div>
       )}
     </>
   );

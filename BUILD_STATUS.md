@@ -18,7 +18,7 @@ Last updated: 25 Dec 2026.
 | 6 | Engagements: one-time projects and retainers (monthly cycles) | Done (delivery tasks and timesheets come in Phase 7; invoices in Phase 8) | DB, e2e |
 | 7 | Delivery and manpower: tasks, timesheets, internal cost | Done (attendance import not built: no attendance source chosen) | DB, e2e |
 | 8 | Finance and communications: invoices, payments, expenses, approved email/WhatsApp, notifications | Done; Gmail and WhatsApp sending awaiting credentials; tax rules wait for BBM's accountant | Unit, DB, e2e |
-| 9 | AI assistant (human-approved only) and mobile PWA polish | Not started | |
+| 9 | AI assistant (drafts only), referrals, reports, installable mobile app | Done; Ollama and Claude awaiting credentials; push notifications and Android APK not built | Unit, DB, e2e |
 | 10 | Production readiness: backups, monitoring, runbooks, hosted verification | Not started | |
 
 ## Latest test run (25 Dec 2026, local stack)
@@ -28,9 +28,9 @@ Last updated: 25 Dec 2026.
 | Unit (`npm run test:unit`) | Pass |
 | Database / RLS (`npm run test:db`) | Pass |
 | Integration through PostgREST (`npm run test:integration`) | Pass |
-| Vitest total | 16 files, 97 tests passed |
-| End-to-end, Chromium (`npm run test:e2e`) | 13 of 13 passed (desktop + mobile viewport) |
-| `npm run build` | Pass (56 routes) |
+| Vitest total | 18 files, 105 tests passed |
+| End-to-end, Chromium (`npm run test:e2e`) | 14 of 14 passed (desktop + mobile viewport) |
+| `npm run build` | Pass (60 routes) |
 | `npm run lint`, `npm run typecheck` | Clean |
 
 ## Completed
@@ -117,9 +117,20 @@ Last updated: 25 Dec 2026.
 - BBM writes its own email templates per purpose (proposal/BRD, agreement/advance, onboarding, progress, asset reminder/delay, change request, handover, renewal, invoice); none ship with NEXORA.
 - In-app notifications for unassigned leads, due follow-ups, connector failures, overdue client decisions, task deadlines, retainer period ends, renewals, overdue invoices, tool renewals and pending timesheets, generated idempotently (dedupe keys) by `/api/cron/notifications` (Bearer `CRON_SECRET`) or "Check now". Channels per type are configurable; routine email notifications stay off until BBM sets a policy.
 
+**Phase 9 – AI, referrals, reports, mobile**
+- AI gateway: signed-in staff with `ai.use` → the minimum data for the task, read through that person's own permissions → Ollama (default, BBM's own server) or Claude (only if an admin allows cloud AI, it is configured, and the monthly token budget remains) → strict JSON schema → business rules → a suggestion a person reviews. AI never writes to a record.
+- Uses: lead summary with a suggested next step; email draft (becomes an ordinary draft that still needs approval); requirements, actions and open questions from discovery notes; engagement delivery health from hours, deliverables, delays and client decisions (no prices or costs are sent).
+- Safety: email, WhatsApp and notes are fenced as untrusted data and the model is told to ignore instructions inside them; emails and phone numbers are removed before cloud AI by default; email drafts that state an amount not in the records are rejected; every request is logged (who, purpose, provider, model, tokens, latency, outcome; inputs are not stored) and the log cannot be edited. Without credentials a request is recorded as awaiting credentials and nothing is invented.
+- Settings, AI: provider, cloud permission, contact redaction, Claude token budget, Ollama connection test (checks the configured model is installed), recent requests.
+- Referral partners with unique codes; a lead can be attributed to one partner only; points per referral and per conversion are set by BBM (default 0); conversion points release only when the configured payment condition (first payment, or first invoice fully paid) is met from recorded payments; rewards are recorded against the points balance; the points ledger cannot be edited.
+- Reports: executive, CRM and sales, marketing attribution by campaign, projects (planned hours marked as estimates), retainers, manpower, finance, tools, referrals. Each section only for the matching permission. Ad spend is shown as not connected.
+- Installable app: manifest with proper icons and shortcuts, a service worker that shows an offline page and never caches pages or data (client data must not stay on a lost phone). Phone dialling (tel:) and mobile layouts were already in place.
+- Fixed in passing: the scheduled notifications route was behind the sign-in redirect; it is now reachable by the scheduler and still requires `CRON_SECRET`.
+
 ## Pending
 
-- Phases 9–10 as listed above.
+- Phase 10 (production readiness).
+- Push notifications (need device registration, consent and VAPID keys) and an Android APK (Capacitor), after the web app settles.
 - Payment gateway webhook (Razorpay or another provider) once BBM chooses one; payments are recorded from bank evidence until then.
 - Approved WhatsApp message templates (for messages outside the 24-hour window) once BBM has them approved in WhatsApp Manager.
 - A scheduler calling `/api/cron/notifications` on the hosted deployment.
@@ -144,6 +155,8 @@ Last updated: 25 Dec 2026.
 | Google Ads lead-form sync | A verified API contract + developer token | Not built; use website form (gclid) or CSV import |
 | Gmail sending | GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GMAIL_REFRESH_TOKEN (scope `gmail.send`, a sensitive scope needing Google's app verification), GMAIL_SENDER | Awaiting credentials; drafts and approvals work |
 | WhatsApp replies | META_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID | Awaiting credentials; approval gate and 24-hour rule enforced |
+| AI (Ollama, default) | OLLAMA_BASE_URL, OLLAMA_MODEL, optional OLLAMA_API_KEY for a proxy | Awaiting credentials; requests are logged as such |
+| AI (Claude, optional) | ANTHROPIC_API_KEY, ANTHROPIC_MODEL, plus admin permission and a token budget in Settings, AI | Awaiting credentials; off by policy until allowed |
 | Notification scheduler | CRON_SECRET and a scheduler on the host | Awaiting deployment; "Check now" works |
 
 ## Needs verification on hosted Supabase

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import { RegisterServiceWorker } from "@/components/shell/pwa";
 
 const barlow = localFont({
   variable: "--font-barlow",
@@ -26,14 +27,16 @@ export const metadata: Metadata = {
   applicationName: "NEXORA",
   manifest: "/manifest.webmanifest",
   robots: { index: false, follow: false },
-  icons: { icon: "/bbm-mark.png", apple: "/bbm-mark.png" },
+  icons: { icon: "/bbm-mark.png", apple: "/icons/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "NEXORA", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
 };
 export const viewport: Viewport = { themeColor: "#1a1118", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en-IN" className={`${barlow.variable} ${barlowCondensed.variable}`}>
-      <body className="min-h-dvh antialiased">{children}</body>
+      <body className="min-h-dvh antialiased">{children}<RegisterServiceWorker /></body>
     </html>
   );
 }

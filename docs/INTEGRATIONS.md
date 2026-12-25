@@ -64,3 +64,9 @@ Direct lead-form sync is **not built**. No official API or webhook contract for 
 ## Scheduled notifications
 
 - `GET` or `POST /api/cron/notifications` with `Authorization: Bearer $CRON_SECRET` runs `generate_notifications()` with the service role. It is idempotent, so any interval works (hourly is enough). Without `CRON_SECRET` the route answers 503.
+
+## AI (Ollama default, Claude optional)
+
+- Ollama: `POST {OLLAMA_BASE_URL}/api/chat` with `stream: false` and the task's JSON schema as `format`. Health check: `GET /api/tags` must list `OLLAMA_MODEL`. Ollama has no authentication of its own: keep it on a private network, or behind a proxy that checks `OLLAMA_API_KEY` (sent as a Bearer token).
+- Claude: `POST https://api.anthropic.com/v1/messages` (`x-api-key`, `anthropic-version: 2023-06-01`), answer forced through one tool whose input schema is the task schema. Used only when Settings, AI allows cloud AI and the monthly token budget is not used up. Emails and phone numbers are removed first unless an admin turns that off.
+- Server env only: `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `OLLAMA_API_KEY`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `AI_TIMEOUT_MS`.
