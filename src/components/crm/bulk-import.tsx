@@ -122,7 +122,10 @@ export function BulkImport({ sources }: { sources: { code: string; name: string 
         setStatus(`Reading ${i + 1} of ${files.length}: ${label} (${(f.size / 1024 / 1024).toFixed(1)} MB)… ${rows.length.toLocaleString("en-IN")} rows so far`);
         if (/\.xlsx$/i.test(f.name)) {
           const { default: readXlsxFile } = await import("read-excel-file/browser");
-          const all = await readXlsxFile(f);
+          setStatus(`Reading ${i + 1} of ${files.length}: ${label} (${(f.size / 1024 / 1024).toFixed(1)} MB). Big Excel files take up to a minute and the page may pause; please wait.`);
+          await new Promise((r) => setTimeout(r, 50)); // let the message paint before the heavy read
+          // worker: false - the library's unzip worker is a blob: script, which NEXORA's security policy blocks (it hung here).
+          const all = await readXlsxFile(f, { worker: false });
           for (const s of all) {
             const t = rankMatrix(s.data as unknown[][], `${label} / ${s.sheet}`, rows, sheets);
             readCount += t.read; noContact += t.noContact;
