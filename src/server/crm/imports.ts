@@ -254,9 +254,10 @@ export async function commitImport(ctx: Ctx, batchId: string) {
     results.push({ row_number: r.row_number, result: isError ? "error" : "skipped", lead_id: null });
   }
 
-  // Write results back in chunks (one request per 500 rows, not one per row: per-row updates timed out on big batches).
+  // Keep only what the error report needs: rows that were skipped or failed. Rows that became (or filled) a lead
+  // are deleted, because the lead itself now holds that data; keeping a second copy only used database space.
   const byRow = new Map(rows.map((r) => [r.row_number, r]));
-  const writes = results.map((r) => {
+  const writes = results.filter((r) => r.result === "skipped" || r.result === "error").map((r) => {
     const src = byRow.get(r.row_number)!;
     return {
       batch_id: batchId, row_number: r.row_number, raw: src.raw, normalized: src.normalized, action: src.action,
@@ -266,6 +267,7 @@ export async function commitImport(ctx: Ctx, batchId: string) {
   for (let i = 0; i < writes.length; i += 500) {
     unwrap(await ctx.supabase.from("lead_import_rows").upsert(writes.slice(i, i + 500), { onConflict: "batch_id,row_number" }).select("id"));
   }
+  unwrap(await ctx.supabase.from("lead_import_rows").delete().eq("batch_id", batchId).is("result", null).select("id"));
   unwrap(
     await ctx.supabase.from("lead_import_batches").update({
       status: "imported", created_count: created, updated_count: updated, skipped_count: skipped, error_count: failed,

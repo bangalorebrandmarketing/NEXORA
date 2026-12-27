@@ -155,6 +155,10 @@ describe("CSV import", () => {
     expect(report.csv).toContain("Dup In File");
     expect(report.csv).not.toContain("Ravi Foods");
 
+    // Rows that became or filled a lead are not kept twice; only skipped and failed rows stay for the report.
+    const staged = await pg.query(`select result, count(*)::int n from public.lead_import_rows where batch_id = $1 group by 1 order by 1`, [started.batchId]);
+    expect(staged.rows).toEqual([{ result: "error", n: 1 }, { result: "skipped", n: 1 }]);
+
     const imported = await pg.query(`select original_source, import_batch_id from public.leads where company_name = 'Ravi Foods'`);
     expect(imported.rows[0]).toEqual({ original_source: "import", import_batch_id: started.batchId });
   });
