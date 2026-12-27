@@ -1,7 +1,11 @@
 # Big lead lists and local Ollama
 
-NEXORA runs on Netlify, so one upload is capped at 5 MB / 5,000 rows. Bigger lists are prepared on your own
-computer with pandas, then imported in ranked batches. The data never leaves your computer until you import it.
+**Easiest:** NEXORA → Leads → Import leads → "Big lists". Choose any number of CSV/.xlsx files, or a whole folder,
+100 MB and more. Every Excel sheet is read, columns are found automatically, the list is ranked (below) and repeats
+are removed in your browser, then it is imported in parts of 2,000 rows, best leads first.
+
+Use the pandas toolkit below when a file is too big for the browser (very large Excel files especially), when you
+have old .xls or Parquet files, or when you want Ollama to fill in missing industries. Its output imports the same way.
 
 ## 1. One-time setup (Windows, Mac or Linux)
 
@@ -13,27 +17,26 @@ computer with pandas, then imported in ranked batches. The data never leaves you
 ## 2. Prepare a list
 
 ```
-python nexora_prep.py "MCA companies.csv" "expo leads.xlsx" --out ready
+python nexora_prep.py "MCA companies.csv" "expo leads.xlsx" "D:\\Lead lists" --out ready
 ```
 
-- Any size: CSV is read 200,000 rows at a time (`--read-chunk` to change), Excel sheet by sheet.
+- Files and folders (every subfolder). Any size: CSV is read 200,000 rows at a time (`--read-chunk`), Excel every sheet.
 - Columns are detected by name (company, director/contact, mobile, email, state, city, address, PIN,
   paid-up / authorised capital, turnover). Force one with e.g. `--paid-up-col "PAIDUP_CAP"`.
 - Phones become +91 numbers; bad emails are dropped; duplicates (same phone, else email, else company + place)
   are removed across all input files.
-- Ranking (defaults, all adjustable):
+- Ranking (the same in the browser import and the toolkit):
 
 | Priority | Who |
 |---|---|
-| 1 | Karnataka, capital ≥ ₹10 Cr |
-| 2 | Karnataka ₹1–10 Cr, or outside Karnataka ≥ ₹100 Cr |
-| 3 | Karnataka ₹10 L–1 Cr, or outside ₹10–100 Cr |
-| 4 | Karnataka, smaller or unknown capital |
-| 5 | Outside Karnataka, ₹1–10 Cr |
-| 6 | Outside Karnataka, smaller or unknown capital |
+| 1 | Karnataka, capital ₹10 lakh or more |
+| 2 | Karnataka, smaller or unknown capital |
+| 3 | Other states, capital ₹10 lakh or more |
+| 4 | Other states, smaller or unknown capital |
 
+  Inside each priority the biggest capital comes first. Capital = paid-up, else authorised, else turnover/net worth.
   Karnataka = the state column says so; when the state is blank, a Karnataka city/district or a 56xxxx–59xxxx PIN.
-  Thresholds: `--big-cr 10 --mid-cr 1 --small-lakh 10 --huge-cr 100`. Keep only the top tiers with `--max-priority 3`.
+  Change the line with `--min-lakh 10`. Keep only Karnataka with `--max-priority 2`.
 - Optional AI: `--ollama --ollama-limit 300` asks your local Ollama to suggest an industry for the top rows that
   have none. Each suggestion is tagged "industry suggested by AI". AI never qualifies, contacts or prices anything.
 
@@ -41,8 +44,7 @@ Output in `ready/`: `nexora-import-001.csv`, `-002.csv` … (best leads first, e
 
 ## 3. Import
 
-NEXORA → Leads → Import leads → choose the source → upload `nexora-import-001.csv` → check the mapping
-(Priority maps itself) → Validate and preview → Confirm. Repeat with the next file. Leads arrive unqualified;
+NEXORA → Leads → Import leads → Big lists → choose the `ready` folder → Import all. Leads arrive unqualified;
 qualification stays a person's decision.
 
 ## 4. Let the live site use your Ollama (optional)

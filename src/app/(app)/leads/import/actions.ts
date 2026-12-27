@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { runAction } from "@/server/action";
-import { commitImport, importErrorReport, previewImport, setImportRowAction, startImport } from "@/server/crm/imports";
+import { BULK_PART_ROWS, startImportFromRows, commitImport, importErrorReport, previewImport, setImportRowAction, startImport } from "@/server/crm/imports";
 import { AppError } from "@/lib/result";
 
 export async function startImportAction(form: FormData) {
@@ -29,4 +29,11 @@ export async function commitImportAction(input: unknown) {
 }
 export async function errorReportAction(input: unknown) {
   return runAction(z.object({ batchId: z.uuid() }), input, (ctx, d) => importErrorReport(ctx, d.batchId));
+}
+export async function startBulkPartAction(input: unknown) {
+  return runAction(z.object({
+    label: z.string().min(1).max(200),
+    source: z.string().regex(/^[a-z_]+$/),
+    rows: z.array(z.array(z.string().max(1000)).max(20)).min(1).max(BULK_PART_ROWS),
+  }), input, (ctx, d) => startImportFromRows(ctx, d.label, d.rows, d.source));
 }

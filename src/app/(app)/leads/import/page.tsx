@@ -2,6 +2,7 @@ import { requireStaffPage } from "@/server/auth/session";
 import { unwrap } from "@/server/context";
 import { PageHeader, Card } from "@/components/ui";
 import { ImportWizard } from "@/components/crm/import-wizard";
+import { BulkImport } from "@/components/crm/bulk-import";
 import { fmtDateTime } from "@/lib/format";
 
 export const metadata = { title: "Import leads" };
@@ -14,7 +15,9 @@ export default async function ImportPage() {
   ]);
   return (
     <>
-      <PageHeader title="Import leads" description="CSV or XLSX, up to 5 MB and 5,000 rows. Upload → map columns → preview → resolve duplicates → confirm." />
+      <PageHeader title="Import leads" description="Big lists: drop in any number of files or a whole folder; they are ranked (Karnataka first, then capital of 10 lakh or more, biggest first) and imported in parts. One small file with your own column choices: use the step-by-step import below." />
+      <BulkImport sources={sources} />
+      <h2 className="mb-2 mt-8 font-display text-lg font-semibold">Step-by-step import (one file, up to 5 MB, you pick the columns)</h2>
       <ImportWizard sources={sources} />
       {batches.length > 0 && (
         <Card className="mt-6">
