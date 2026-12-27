@@ -20,7 +20,7 @@ export function ImportWizard({ sources }: { sources: { code: string; name: strin
     setError(null);
     const file = form.get("file");
     if (file instanceof File && file.size > MAX_IMPORT_BYTES) {
-      return setError(`This file is ${(file.size / 1024 / 1024).toFixed(1)} MB; the limit is 5 MB and 5,000 rows per import. Split bigger files with the NEXORA data toolkit (docs/LOCAL-DATA.md).`);
+      return setError(`This file is ${(file.size / 1024 / 1024).toFixed(1)} MB; the limit is 5 MB and 5,000 rows per import. Use "Big lists" above for bigger files.`);
     }
     let r: Awaited<ReturnType<typeof startImportAction>>;
     try { r = await startImportAction(form); }

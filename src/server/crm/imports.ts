@@ -3,6 +3,7 @@ import type { CountryCode } from "libphonenumber-js";
 import { AppError } from "@/lib/result";
 import { require, unwrap, type Ctx } from "@/server/context";
 import { sourcePriority } from "./leads";
+import { BULK_HEADERS } from "@/lib/import/rank";
 import {
   buildErrorReport, MAX_IMPORT_BYTES, parseCsv, sheetFromMatrix, suggestMapping, validateRows,
   IMPORT_FIELDS, type ColumnMapping, type NormalizedImportRow, type ParsedSheet,
@@ -63,6 +64,33 @@ export async function startImport(ctx: Ctx, file: { name: string; type: string; 
     totalRows: sheet.rows.length,
     fileStored: !up.error,
   };
+}
+
+/**
+ * Bulk import step 1: the browser has already read, ranked and de-duplicated the files and sends one part
+ * (up to BULK_PART_ROWS rows in the fixed BULK_HEADERS columns). Creates the batch and stages the rows.
+ */
+export const BULK_PART_ROWS = 2000;
+export async function startImportFromRows(ctx: Ctx, label: string, rows: string[][], sourceCode: string) {
+  require(ctx, "leads.import");
+  if (rows.length === 0) throw new AppError("validation", "This part has no rows.");
+  if (rows.length > BULK_PART_ROWS) throw new AppError("validation", `Send at most ${BULK_PART_ROWS} rows per part.`);
+  await sourcePriority(ctx, sourceCode);
+  const headers = [...BULK_HEADERS];
+  const batch = unwrap(
+    await ctx.supabase.from("lead_import_batches").insert({
+      file_name: label.slice(0, 200), source_code: sourceCode, total_rows: rows.length, uploaded_by: ctx.user.id,
+      column_mapping: { headers },
+    }).select("id").single(),
+  ) as { id: string };
+  for (let i = 0; i < rows.length; i += 500) {
+    const chunk = rows.slice(i, i + 500).map((cells, j) => ({
+      batch_id: batch.id, row_number: i + j + 1,
+      raw: Object.fromEntries(headers.map((h, k) => [h, String(cells[k] ?? "").slice(0, 1000)])),
+    }));
+    unwrap(await ctx.supabase.from("lead_import_rows").insert(chunk).select("id"));
+  }
+  return { batchId: batch.id, totalRows: rows.length };
 }
 
 const mappingSchema = z.partialRecord(z.enum(IMPORT_FIELDS.map((f) => f.key) as [string, ...string[]]), z.string().min(1));
@@ -226,13 +254,17 @@ export async function commitImport(ctx: Ctx, batchId: string) {
     results.push({ row_number: r.row_number, result: isError ? "error" : "skipped", lead_id: null });
   }
 
-  for (let i = 0; i < results.length; i += 500) {
-    const part = results.slice(i, i + 500);
-    for (const r of part) {
-      const patch: Record<string, unknown> = { result: r.result, lead_id: r.lead_id };
-      if (r.errors) patch.errors = r.errors;
-      await ctx.supabase.from("lead_import_rows").update(patch).eq("batch_id", batchId).eq("row_number", r.row_number);
-    }
+  // Write results back in chunks (one request per 500 rows, not one per row: per-row updates timed out on big batches).
+  const byRow = new Map(rows.map((r) => [r.row_number, r]));
+  const writes = results.map((r) => {
+    const src = byRow.get(r.row_number)!;
+    return {
+      batch_id: batchId, row_number: r.row_number, raw: src.raw, normalized: src.normalized, action: src.action,
+      duplicate_lead_ids: src.duplicate_lead_ids, errors: r.errors ?? src.errors, result: r.result, lead_id: r.lead_id,
+    };
+  });
+  for (let i = 0; i < writes.length; i += 500) {
+    unwrap(await ctx.supabase.from("lead_import_rows").upsert(writes.slice(i, i + 500), { onConflict: "batch_id,row_number" }).select("id"));
   }
   unwrap(
     await ctx.supabase.from("lead_import_batches").update({

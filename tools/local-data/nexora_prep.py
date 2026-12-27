@@ -108,17 +108,14 @@ def fmt_rupees(v: float) -> str:
 
 # ---------------------------------------------------------------- ranking
 def rank(is_ka: pd.Series, capital: pd.Series, t: argparse.Namespace) -> pd.Series:
-    """Priority 1 (call first) to 6. Thresholds in rupees; see docs/LOCAL-DATA.md."""
-    cap = capital.fillna(-1)
-    big, mid, small = t.big_cr * CRORE, t.mid_cr * CRORE, t.small_lakh * LAKH
-    huge = t.huge_cr * CRORE
-    p = pd.Series(6, index=capital.index, dtype="int64")
-    out = ~is_ka
-    p[out & (cap >= mid)] = 5
-    p[is_ka] = 4
-    p[(is_ka & (cap >= small)) | (out & (cap >= big))] = 3
-    p[(is_ka & (cap >= mid)) | (out & (cap >= huge))] = 2
-    p[is_ka & (cap >= big)] = 1
+    """Priority 1 to 4, the same rules as NEXORA's own bulk import (src/lib/import/rank.ts):
+    1 Karnataka with capital >= the line (10 lakh), 2 Karnataka below it or unknown,
+    3 other states >= the line, 4 other states below it or unknown. Bigger capital first inside each."""
+    big = capital.fillna(-1) >= t.min_lakh * LAKH
+    p = pd.Series(4, index=capital.index, dtype="int64")
+    p[~is_ka & big] = 3
+    p[is_ka] = 2
+    p[is_ka & big] = 1
     return p
 
 
@@ -136,9 +133,12 @@ def read_any(path: Path, chunk_rows: int):
                 continue
     elif suffix in (".xlsx", ".xlsm", ".xls"):
         sheets = pd.read_excel(path, dtype=str, sheet_name=None)
-        for df in sheets.values():
+        for name, df in sheets.items():
+            df.attrs["sheet"] = name
             for i in range(0, len(df), chunk_rows):
-                yield df.iloc[i:i + chunk_rows]
+                part = df.iloc[i:i + chunk_rows]
+                part.attrs["sheet"] = name
+                yield part
     elif suffix == ".parquet":
         df = pd.read_parquet(path).astype(str)
         for i in range(0, len(df), chunk_rows):
@@ -178,16 +178,13 @@ OUT_HEADERS = ["Contact name", "Company", "Phone", "Email", "Website", "Location
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("inputs", nargs="+", type=Path, help="CSV / XLSX / Parquet files")
+    ap.add_argument("inputs", nargs="+", type=Path, help="files or folders (CSV, TSV, XLSX, XLS, Parquet); folders are read with every subfolder")
     ap.add_argument("--out", type=Path, default=Path("nexora-ready"), help="output folder (default nexora-ready)")
     ap.add_argument("--home-state", default="Karnataka", help="kept for the report; Karnataka detection is built in")
-    ap.add_argument("--big-cr", type=float, default=10, help="'big capital' in crore (default 10)")
-    ap.add_argument("--mid-cr", type=float, default=1, help="'mid capital' in crore (default 1)")
-    ap.add_argument("--small-lakh", type=float, default=10, help="'small capital' in lakh (default 10)")
-    ap.add_argument("--huge-cr", type=float, default=100, help="outside Karnataka, capital that still ranks high (default 100 crore)")
+    ap.add_argument("--min-lakh", type=float, default=10, help="capital line in lakh: at or above ranks first (default 10)")
     ap.add_argument("--rows-per-file", type=int, default=5000, help="NEXORA imports up to 5,000 rows per file")
     ap.add_argument("--read-chunk", type=int, default=200_000, help="rows read at a time (lower it on small machines)")
-    ap.add_argument("--max-priority", type=int, default=6, help="leave out rows ranked below this (default 6 = keep all)")
+    ap.add_argument("--max-priority", type=int, default=4, help="leave out rows ranked below this (default 4 = keep all)")
     for k in ALIASES:
         ap.add_argument(f"--{k.replace('_', '-')}-col", dest=f"col_{k}", help=f"column to use for {k} if not detected")
     ap.add_argument("--ollama", action="store_true", help="suggest industries with your local Ollama")
@@ -207,17 +204,30 @@ def main() -> None:
 
     seen: set[str] = set()
     stats = {"read": 0, "no_contact": 0, "duplicates": 0, "kept": 0}
-    by_priority = {p: 0 for p in range(1, 7)}
+    by_priority = {p: 0 for p in range(1, 5)}
     overrides = {k: getattr(a, f"col_{k}") for k in ALIASES}
     t0 = time.time()
 
-    for path in a.inputs:
+    exts = {".csv", ".tsv", ".txt", ".xlsx", ".xlsm", ".xls", ".parquet"}
+    paths: list[Path] = []
+    for item in a.inputs:
+        if item.is_dir():
+            paths += sorted(p for p in item.rglob("*") if p.is_file() and p.suffix.lower() in exts and not p.name.startswith((".", "~$")))
+        else:
+            paths.append(item)
+    print(f"{len(paths)} file(s) to read")
+
+    for path in paths:
         cols = None
+        sheet = None
         for chunk in read_any(path, a.read_chunk):
+            this_sheet = chunk.attrs.get("sheet")
             chunk = chunk.copy()
-            if cols is None:
+            if cols is None or this_sheet != sheet:  # every Excel sheet gets its own column detection
+                sheet = this_sheet
                 cols = detect_columns(list(chunk.columns), overrides)
-                print(f"{path.name}: detected " + ", ".join(f"{k}={v!r}" for k, v in cols.items() if v))
+                where = f"{path.name} / {sheet}" if sheet else path.name
+                print(f"{where}: detected " + ", ".join(f"{k}={v!r}" for k, v in cols.items() if v))
             g = lambda k: chunk[cols[k]].fillna("").astype(str).str.strip() if cols.get(k) and cols[k] in chunk else pd.Series("", index=chunk.index)
             stats["read"] += len(chunk)
             df = pd.DataFrame(index=chunk.index)
@@ -242,7 +252,7 @@ def main() -> None:
             cap_txt = capital.map(fmt_rupees)
             tags = (tags + "," + cap_txt).str.strip(",")
             df["tags"] = tags
-            df["source_detail"] = path.name
+            df["source_detail"] = f"{path.name} / {sheet}" if sheet else path.name
 
             has_contact = (df[["contact_name", "company_name", "phone", "email"]] != "").any(axis=1)
             stats["no_contact"] += int((~has_contact).sum())
@@ -282,7 +292,7 @@ def main() -> None:
         writer = csv.writer(fh)
         writer.writerow(OUT_HEADERS)
 
-    for p in range(1, 7):
+    for p in range(1, 5):
         f = work / f"p{p}.csv"
         if not f.exists():
             continue
@@ -313,13 +323,12 @@ def main() -> None:
         f"Left out, no name/company/phone/email: {stats['no_contact']:,}",
         f"Left out, duplicates: {stats['duplicates']:,}",
         f"Ready to import: {stats['kept']:,} in {file_no} file(s), highest priority first", "",
-        "| Priority | Meaning (defaults) | Rows |", "|---|---|---|",
-        f"| 1 | {a.home_state}, capital >= {a.big_cr:g} Cr | {by_priority[1]:,} |",
-        f"| 2 | {a.home_state} {a.mid_cr:g}-{a.big_cr:g} Cr, or elsewhere >= {a.huge_cr:g} Cr | {by_priority[2]:,} |",
-        f"| 3 | {a.home_state} {a.small_lakh:g} L-{a.mid_cr:g} Cr, or elsewhere {a.big_cr:g}-{a.huge_cr:g} Cr | {by_priority[3]:,} |",
-        f"| 4 | {a.home_state}, smaller or unknown capital | {by_priority[4]:,} |",
-        f"| 5 | Elsewhere, {a.mid_cr:g}-{a.big_cr:g} Cr | {by_priority[5]:,} |",
-        f"| 6 | Elsewhere, smaller or unknown capital | {by_priority[6]:,} |", "",
+        "| Priority | Meaning | Rows |", "|---|---|---|",
+        f"| 1 | Karnataka, capital {a.min_lakh:g} lakh or more | {by_priority[1]:,} |",
+        f"| 2 | Karnataka, smaller or unknown capital | {by_priority[2]:,} |",
+        f"| 3 | Other states, capital {a.min_lakh:g} lakh or more | {by_priority[3]:,} |",
+        f"| 4 | Other states, smaller or unknown capital | {by_priority[4]:,} |", "",
+        "Inside each priority the biggest capital comes first.", "",
         "Import nexora-import-001.csv first. In NEXORA: Leads > Import leads, pick the source, upload, check the mapping and preview, confirm.",
     ]
     (a.out / "REPORT.md").write_text("\n".join(report), encoding="utf-8")
