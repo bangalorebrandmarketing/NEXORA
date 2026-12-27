@@ -183,7 +183,7 @@ export async function commitImport(ctx: Ctx, batchId: string) {
         phone_needs_correction: Boolean(r.normalized!.phone_raw && !r.normalized!.phone_e164),
         original_source: batch.source_code,
         import_batch_id: batchId,
-        priority,
+        priority: r.normalized!.priority ?? priority,
         created_by: ctx.user.id,
       })),
     ).select("id");
@@ -191,7 +191,7 @@ export async function commitImport(ctx: Ctx, batchId: string) {
       // Fall back row by row so one bad row does not sink the chunk.
       for (const r of chunk) {
         const one = await ctx.supabase.from("leads").insert({
-          ...r.normalized!, original_source: batch.source_code, import_batch_id: batchId, priority, created_by: ctx.user.id,
+          ...r.normalized!, original_source: batch.source_code, import_batch_id: batchId, priority: r.normalized!.priority ?? priority, created_by: ctx.user.id,
           phone_needs_correction: Boolean(r.normalized!.phone_raw && !r.normalized!.phone_e164),
         }).select("id").single();
         if (one.error) { failed++; results.push({ row_number: r.row_number, result: "error", lead_id: null, errors: [...r.errors, one.error.message] }); }
