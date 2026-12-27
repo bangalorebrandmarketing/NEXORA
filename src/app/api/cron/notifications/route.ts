@@ -20,7 +20,20 @@ async function run(req: Request) {
     console.error(JSON.stringify({ level: "error", msg: "notification job failed", error: error.message }));
     return NextResponse.json({ error: "job_failed" }, { status: 500 });
   }
-  return NextResponse.json({ created: data });
+  // Imports started but never confirmed within a day: cancel them and drop their staged rows (they only use space).
+  const admin = createSupabaseAdminClient();
+  const cutoff = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+  const stale = await admin.from("lead_import_batches").update({ status: "cancelled" })
+    .in("status", ["uploaded", "mapped", "previewed"]).lt("created_at", cutoff).select("id");
+  let cancelledImports = 0;
+  if (stale.error) console.error(JSON.stringify({ level: "error", msg: "import cleanup failed", error: stale.error.message }));
+  else if (stale.data.length) {
+    const ids = stale.data.map((b) => b.id);
+    const del = await admin.from("lead_import_rows").delete().in("batch_id", ids);
+    if (del.error) console.error(JSON.stringify({ level: "error", msg: "import cleanup failed", error: del.error.message }));
+    cancelledImports = ids.length;
+  }
+  return NextResponse.json({ created: data, cancelledImports });
 }
 
 export const GET = run;
