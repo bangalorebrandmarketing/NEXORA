@@ -74,3 +74,13 @@ describe("lead rules", () => {
     expect(rangeWindow("overdue", now)).toEqual({ to: now });
   });
 });
+
+describe("import priority column", () => {
+  it("keeps a 1-9 priority, warns and falls back on anything else", () => {
+    const sheet = parseCsv("Company,Priority\nA Pvt Ltd,1\nB Pvt Ltd,12\nC Pvt Ltd,\n");
+    const rows = validateRows(sheet, { company_name: "Company", priority: "Priority" });
+    expect(rows.map((r) => r.normalized?.priority)).toEqual([1, null, null]);
+    expect(rows[1].warnings.join(" ")).toMatch(/1 to 9/);
+    expect(suggestMapping(sheet.headers).priority).toBe("Priority");
+  });
+});

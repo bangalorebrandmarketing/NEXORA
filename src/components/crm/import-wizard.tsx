@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { commitImportAction, errorReportAction, previewImportAction, setRowActionAction, startImportAction } from "@/app/(app)/leads/import/actions";
-import { IMPORT_FIELDS } from "@/lib/import/leads-import";
+import { IMPORT_FIELDS, MAX_IMPORT_BYTES } from "@/lib/import/leads-import";
 import { Alert, Badge, Button, Card, Field, Input, Select } from "@/components/ui";
 
 type Started = { batchId: string; headers: string[]; suggestedMapping: Record<string, string>; sample: Record<string, string>[]; totalRows: number; fileStored: boolean };
@@ -18,7 +18,13 @@ export function ImportWizard({ sources }: { sources: { code: string; name: strin
 
   const upload = (form: FormData) => start(async () => {
     setError(null);
-    const r = await startImportAction(form);
+    const file = form.get("file");
+    if (file instanceof File && file.size > MAX_IMPORT_BYTES) {
+      return setError(`This file is ${(file.size / 1024 / 1024).toFixed(1)} MB; the limit is 5 MB and 5,000 rows per import. Split bigger files with the NEXORA data toolkit (docs/LOCAL-DATA.md).`);
+    }
+    let r: Awaited<ReturnType<typeof startImportAction>>;
+    try { r = await startImportAction(form); }
+    catch { return setError("The upload did not reach the server. Check the file is under 5 MB and try again."); }
     if (!r.ok) return setError(r.error.message);
     setStarted(r.data); setMapping(r.data.suggestedMapping); setPreview(null); setResult(null);
   });

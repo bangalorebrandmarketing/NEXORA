@@ -9,6 +9,9 @@ const nextConfig: NextConfig = {
   // so every server route bundle includes them (serverless hosts such as Netlify or Vercel ship only traced files).
   outputFileTracingIncludes: { "/**": ["./src/server/pdf/fonts/*.ttf", "./src/server/pdf/bbm-mark.png"] },
   serverExternalPackages: ["pdf-lib", "@pdf-lib/fontkit"],
+  // Lead imports upload files of up to 5 MB through a server action; the default 1 MB limit crashed the
+  // Import page on bigger files. 6 MB is also Netlify's request limit for functions.
+  experimental: { serverActions: { bodySizeLimit: "6mb" } },
   turbopack: {
     rules: {
       "*.css": {

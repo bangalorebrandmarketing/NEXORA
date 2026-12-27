@@ -16,6 +16,7 @@ export const IMPORT_FIELDS = [
   { key: "source_detail", label: "Source detail", aliases: ["source", "source detail", "lead source", "channel"] },
   { key: "campaign_name", label: "Campaign", aliases: ["campaign", "campaign name"] },
   { key: "tags", label: "Tags (comma separated)", aliases: ["tags", "labels"] },
+  { key: "priority", label: "Priority (1 = highest, 9 = lowest)", aliases: ["priority", "nexora priority", "lead priority"] },
 ] as const;
 export type ImportFieldKey = (typeof IMPORT_FIELDS)[number]["key"];
 export type ColumnMapping = Partial<Record<ImportFieldKey, string>>;
@@ -95,6 +96,8 @@ export interface NormalizedImportRow {
   source_detail: string | null;
   campaign_name: string | null;
   tags: string[];
+  /** 1 (highest) to 9; null means the lead source's default priority. */
+  priority: number | null;
 }
 
 export interface ValidatedRow {
@@ -145,7 +148,14 @@ export function validateRows(sheet: ParsedSheet, mapping: ColumnMapping, country
       source_detail: clip(get(raw, "source_detail"), 300),
       campaign_name: clip(get(raw, "campaign_name"), 300),
       tags: (get(raw, "tags") ?? "").split(",").map((t) => t.trim()).filter(Boolean).slice(0, 20),
+      priority: null,
     };
+    const priorityRaw = get(raw, "priority");
+    if (priorityRaw) {
+      const n = Number(priorityRaw);
+      if (Number.isInteger(n) && n >= 1 && n <= 9) normalized.priority = n;
+      else warnings.push(`Priority "${priorityRaw}" is not a whole number from 1 to 9; the source's default priority is used.`);
+    }
     if (!normalized.contact_name && !normalized.company_name && !phoneRaw && !normalized.email) {
       errors.push("Row has no name, company, phone or email.");
     }
